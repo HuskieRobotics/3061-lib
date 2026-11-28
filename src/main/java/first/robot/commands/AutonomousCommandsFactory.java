@@ -9,7 +9,6 @@ import first.lib.util.RobotOdometry;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
-import org.wpilib.command2.InstantCommand;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Transform2d;
@@ -55,7 +54,7 @@ public class AutonomousCommandsFactory {
 
   public void configureAutoCommands(SwerveDrivetrain drivetrain) {
     // add commands to the auto chooser
-    autoChooser.addDefault("Do Nothing", new InstantCommand());
+    autoChooser.addDefault("Do Nothing", Commands.none().withName("Do Nothing"));
 
     /************ Start Point ************
      *
@@ -137,7 +136,7 @@ public class AutonomousCommandsFactory {
 
   public void configureAutoCommands(DifferentialDrivetrain drivetrain) {
     // add commands to the auto chooser
-    autoChooser.addDefault("Do Nothing", new InstantCommand());
+    autoChooser.addDefault("Do Nothing", Commands.none().withName("Do Nothing"));
 
     /************ Start Point ************
      *

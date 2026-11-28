@@ -105,8 +105,6 @@ public class SavannaRobotConfig extends RobotConfig {
   private static final double DRIVE_FACING_ANGLE_KD = 0.1;
   private static final double DRIVE_FACING_ANGLE_KI = 0.0;
 
-  private static final int LED_COUNT = 26;
-
   private static final String BR_CAMERA_SERIAL_NUMBER = "40708542";
   private static final String BL_CAMERA_SERIAL_NUMBER = "40708556";
   private static final String BCL_CAMERA_SERIAL_NUMBER = "24608715";
@@ -557,12 +555,7 @@ public class SavannaRobotConfig extends RobotConfig {
 
   @Override
   public LED_HARDWARE getLEDHardware() {
-    return LED_HARDWARE.RIO;
-  }
-
-  @Override
-  public int getLEDCount() {
-    return LED_COUNT;
+    return LED_HARDWARE.SYSTEMCORE;
   }
 
   @Override

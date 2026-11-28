@@ -126,7 +126,6 @@ public class DefaultRobotConfig extends RobotConfig {
   private static final double DRIVE_FACING_ANGLE_KI = 0.0;
 
   // FIXME: specify the number of LEDs
-  private static final int LED_COUNT = 85;
 
   @Override
   public boolean getPhoenix6Licensed() {
@@ -457,12 +456,7 @@ public class DefaultRobotConfig extends RobotConfig {
 
   @Override
   public LED_HARDWARE getLEDHardware() {
-    return LED_HARDWARE.RIO;
-  }
-
-  @Override
-  public int getLEDCount() {
-    return LED_COUNT;
+    return LED_HARDWARE.SYSTEMCORE;
   }
 
   @Override

@@ -98,8 +98,6 @@ public class NewPracticeRobotConfig extends RobotConfig {
   private static final double DRIVE_FACING_ANGLE_KD = 0.1;
   private static final double DRIVE_FACING_ANGLE_KI = 0.0;
 
-  private static final int LED_COUNT = 85;
-
   private static final String BR_CAMERA_NAME = "40708542";
   private static final String BL_CAMERA_NAME = "40708569";
 
@@ -468,12 +466,7 @@ public class NewPracticeRobotConfig extends RobotConfig {
 
   @Override
   public LED_HARDWARE getLEDHardware() {
-    return LED_HARDWARE.RIO;
-  }
-
-  @Override
-  public int getLEDCount() {
-    return LED_COUNT;
+    return LED_HARDWARE.SYSTEMCORE;
   }
 
   @Override
