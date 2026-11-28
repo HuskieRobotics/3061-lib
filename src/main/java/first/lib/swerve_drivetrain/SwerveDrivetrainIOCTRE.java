@@ -411,7 +411,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       steerTemp = module.getSteerMotor().getDeviceTemp();
 
       Phoenix6Util.registerSignals(
-          true,
+          module.getDriveMotor().getNetwork(),
           driveEnabled,
           driveStatorCurrent,
           driveSupplyCurrent,
@@ -513,7 +513,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     this.zGravityStatusSignal = this.getPigeon2().getGravityVectorZ();
 
     Phoenix6Util.registerSignals(
-        true,
+        this.getPigeon2().getNetwork(),
         rollStatusSignal,
         pitchStatusSignal,
         xAccelStatusSignal,

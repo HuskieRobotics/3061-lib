@@ -10,6 +10,7 @@
 package first.lib;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignalCollection;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
@@ -18,15 +19,14 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.TalonFX;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.wpilib.util.Alert;
 
 @java.lang.SuppressWarnings({"java:S112"})
 public class Phoenix6Util {
-
-  private static Alert canivoreSignalsAlert =
-      new Alert("CANivoreSignalsRefresh", "", Alert.Level.HIGH);
-  private static Alert rioSignalsAlert = new Alert("rioSignalsRefresh", "", Alert.Level.HIGH);
 
   private Phoenix6Util() {}
 
@@ -379,35 +379,41 @@ public class Phoenix6Util {
   // license that can be found in the LICENSE file at
   // the root directory of this project.
 
-  /** Signals for synchronized refresh. */
-  private static StatusSignalCollection canivoreSignals = new StatusSignalCollection();
+  // signals for synchronized refresh, grouped by CAN bus, and an alert for each bus
+  private static final Map<CANBus, StatusSignalCollection> signalsByBus = new LinkedHashMap<>();
+  private static final Map<CANBus, Alert> refreshAlertsByBus = new HashMap<>();
 
-  private static int canivoreSignalsCount = 0;
+  /**
+   * Registers a set of signals for synchronized refresh. The registered signals are refreshed
+   * together, in one batch per CAN bus, by {@link #refreshAll()}.
+   *
+   * @param canBus the CAN bus of the devices that the signals are from (e.g., {@code
+   *     motor.getNetwork()})
+   * @param signals the signals to register
+   */
+  public static void registerSignals(CANBus canBus, BaseStatusSignal... signals) {
+    signalsByBus
+        .computeIfAbsent(
+            canBus,
+            bus -> {
+              refreshAlertsByBus.put(
+                  bus, new Alert(getBusName(bus) + "SignalsRefresh", "", Alert.Level.HIGH));
+              return new StatusSignalCollection();
+            })
+        .addSignals(signals);
+  }
 
-  private static StatusSignalCollection rioSignals = new StatusSignalCollection();
-  private static int rioSignalsCount = 0;
-
-  /** Registers a set of signals for synchronized refresh. */
-  public static void registerSignals(boolean canivore, BaseStatusSignal... signals) {
-    if (canivore) {
-      canivoreSignals.addSignals(signals);
-      canivoreSignalsCount++;
-    } else {
-      rioSignals.addSignals(signals);
-      rioSignalsCount++;
+  /** Refreshes all registered signals, one batch per CAN bus. */
+  public static void refreshAll() {
+    for (Map.Entry<CANBus, StatusSignalCollection> entry : signalsByBus.entrySet()) {
+      checkError(
+          entry.getValue().refreshAll(),
+          "failed to refresh signals on CAN bus " + getBusName(entry.getKey()) + ":",
+          refreshAlertsByBus.get(entry.getKey()));
     }
   }
 
-  /** Refresh all registered signals. */
-  public static void refreshAll() {
-    if (canivoreSignalsCount > 0) {
-      checkError(
-          canivoreSignals.refreshAll(),
-          "failed to refresh signals on CANivore:",
-          canivoreSignalsAlert);
-    }
-    if (rioSignalsCount > 0) {
-      checkError(rioSignals.refreshAll(), "failed to refresh signals on RIO:", rioSignalsAlert);
-    }
+  private static String getBusName(CANBus canBus) {
+    return canBus.getName().isEmpty() ? "default" : canBus.getName();
   }
 }

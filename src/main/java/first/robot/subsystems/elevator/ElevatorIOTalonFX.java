@@ -120,7 +120,7 @@ public class ElevatorIOTalonFX implements ElevatorIO {
     // on the entire CAN bus will be refreshed at the same time by Phoenix6Util; so, there is no
     // need to refresh any StatusSignals in this class.
     Phoenix6Util.registerSignals(
-        true,
+        elevatorMotorLead.getNetwork(),
         leadStatorCurrent,
         followerStatorCurrent,
         leadVoltageSupplied,

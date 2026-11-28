@@ -294,7 +294,7 @@ public class EnergyMonitor extends SubsystemBase {
     // these signals are refreshed with all other registered signals at the start of each robot
     // loop, before the command scheduler invokes this subsystem's periodic method
     Phoenix6Util.registerSignals(
-        true,
+        motor.getNetwork(),
         motorSignals.supplyCurrent,
         motorSignals.supplyCurrentLimitFault,
         motorSignals.statorCurrentLimitFault);
