@@ -9,10 +9,15 @@
 
 package first.lib.leds;
 
+import static org.wpilib.units.Units.Hertz;
+import static org.wpilib.units.Units.Seconds;
+
 import first.lib.util.LoggedTracer;
 import first.robot.Constants;
 import first.robot.Field2d;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
 import org.littletonrobotics.junction.Logger;
@@ -20,19 +25,31 @@ import org.wpilib.command2.SubsystemBase;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.framework.RobotBase;
+import org.wpilib.hardware.led.LEDPattern;
+import org.wpilib.hardware.led.LEDPattern.GradientType;
+import org.wpilib.hardware.led.LEDReader;
+import org.wpilib.hardware.led.LEDWriter;
 import org.wpilib.system.Notifier;
 import org.wpilib.system.Timer;
 import org.wpilib.util.Color;
 import org.wpilib.util.Color8Bit;
 
-@SuppressWarnings("unused")
+/**
+ * Displays the robot's state on its LEDs.
+ *
+ * <p>Code requests states (see {@link States}) for the entire strip or for a section of it, and the
+ * highest-priority requested state is displayed. Each state is displayed with one of WPILib's
+ * {@link LEDPattern}s, which are applied to a section of the strip through {@link LEDReader} and
+ * {@link LEDWriter} views. So, the same patterns work for any LED hardware that implements {@link
+ * #setLEDBuffer(int, Color)} and {@link #getColor(int)}.
+ */
 public abstract class LEDs extends SubsystemBase {
 
   private static LEDs instance;
 
   public static LEDs getInstance() {
     if (instance == null) {
-      instance = new LEDsRIO();
+      instance = new LEDsSystemCore();
     }
     return instance;
   }
@@ -49,52 +66,55 @@ public abstract class LEDs extends SubsystemBase {
   private TreeSet<States> staticHighStates = new TreeSet<>();
 
   /**
-   * Enum for LED states. Each state has a lambda function that accepts an LED subsystem and section
-   * of the LED strip on which to display the specified pattern corresponding to the state.
+   * Enum for LED states. Each state displays a pattern on the section of the LED strip for which it
+   * was requested.
    *
    * <p>The order of the states in the enum is the priority order for the states. The first state in
    * the enum is the highest priority state.
+   *
+   * <p>Some states are full-strip only: requesting one for a section requests it for the full strip
+   * instead.
    */
   public enum States {
-    ESTOPPED((leds, section) -> leds.solid(section, Color.RED)),
-    FALLEN((leds, section) -> leds.strobe(Section.FULL, Color.WHITE, STROBE_FAST_DURATION)),
-    AUTO_FADE(
-        (leds, section) ->
-            leds.solid(
-                1.0 - ((Timer.getTimestamp() - leds.lastEnabledTime) / AUTO_FADE_TIME),
-                Color.GREEN)),
-    LOW_BATTERY((leds, section) -> leds.solid(section, Color.ORANGE)),
-    DISABLED_DEMO_MODE((leds, section) -> leds.updateToPridePattern()),
-    NO_AUTO_SELECTED((leds, section) -> leds.solid(section, Color.YELLOW)),
+    ESTOPPED(LEDPattern.solid(Color.RED)),
+    FALLEN(strobe(Color.WHITE, STROBE_FAST_PERIOD), true),
+    AUTO_FADE((LEDs leds, Section section) -> leds.apply(section, leds.autoFadePattern())),
+    LOW_BATTERY(LEDPattern.solid(Color.ORANGE)),
+    DISABLED_DEMO_MODE((LEDs leds, Section section) -> leds.updateToPridePattern(), true),
+    NO_AUTO_SELECTED(LEDPattern.solid(Color.YELLOW)),
     DISABLED(LEDs::updateToDisabledPattern),
-    AUTO((leds, section) -> leds.pulse(section, PULSE_DURATION, 255, 127, 0)),
-    ENDGAME_ALERT((leds, section) -> leds.strobe(section, Color.YELLOW, STROBE_SLOW_DURATION)),
-    ELEVATOR_JAMMED((leds, section) -> leds.strobe(section, Color.BLUE, STROBE_SLOW_DURATION)),
-    DRIVE_TO_POSE_CANCELED(
-        (leds, section) -> leds.strobe(section, Color.PINK, STROBE_SLOW_DURATION)),
-    EJECTING_GAME_PIECE(
-        (leds, section) -> leds.strobe(section, new Color(255, 20, 0), STROBE_SLOW_DURATION)),
-    RELEASING_GAME_PIECE(
-        (leds, section) -> leds.strobe(section, Color.GREEN, STROBE_SLOW_DURATION)),
-    AUTO_DRIVING_TO_POSE((leds, section) -> leds.pulse(section, PULSE_DURATION, 255, 30, 0)),
-    AT_POSE((leds, section) -> leds.solid(section, Color.GREEN)),
-    HAS_GAME_PIECE((leds, section) -> leds.solid(section, Color.BLUE)),
-    INDEXING_GAME_PIECE((leds, section) -> leds.strobe(section, Color.BLUE, STROBE_SLOW_DURATION)),
-    WAITING_FOR_GAME_PIECE(
-        (leds, section) ->
-            leds.wave(
-                section,
-                Color.BLUE,
-                new Color(255, 20, 0),
-                WAVE_FAST_CYCLE_LENGTH,
-                WAVE_SLOW_DURATION)),
-    UNTILTING_ROBOT((leds, section) -> leds.strobe(section, Color.RED, STROBE_SLOW_DURATION)),
+    AUTO(wave(new Color(255, 127, 0), Color.BLACK, PULSE_PERIOD)),
+    ENDGAME_ALERT(strobe(Color.YELLOW, STROBE_SLOW_PERIOD)),
+    ELEVATOR_JAMMED(strobe(Color.BLUE, STROBE_SLOW_PERIOD)),
+    DRIVE_TO_POSE_CANCELED(strobe(Color.PINK, STROBE_SLOW_PERIOD)),
+    EJECTING_GAME_PIECE(strobe(new Color(255, 20, 0), STROBE_SLOW_PERIOD)),
+    RELEASING_GAME_PIECE(strobe(Color.GREEN, STROBE_SLOW_PERIOD)),
+    AUTO_DRIVING_TO_POSE(wave(new Color(255, 30, 0), Color.BLACK, PULSE_PERIOD)),
+    AT_POSE(LEDPattern.solid(Color.GREEN)),
+    HAS_GAME_PIECE(LEDPattern.solid(Color.BLUE)),
+    INDEXING_GAME_PIECE(strobe(Color.BLUE, STROBE_SLOW_PERIOD)),
+    WAITING_FOR_GAME_PIECE(wave(Color.BLUE, new Color(255, 20, 0), WAVE_SLOW_PERIOD)),
+    UNTILTING_ROBOT(strobe(Color.RED, STROBE_SLOW_PERIOD)),
     DEFAULT(LEDs::updateToDisabledPattern);
 
     public final BiConsumer<LEDs, Section> setter;
+    public final boolean fullStripOnly;
+
+    private States(BiConsumer<LEDs, Section> setter, boolean fullStripOnly) {
+      this.setter = setter;
+      this.fullStripOnly = fullStripOnly;
+    }
 
     private States(BiConsumer<LEDs, Section> setter) {
-      this.setter = setter;
+      this(setter, false);
+    }
+
+    private States(LEDPattern pattern, boolean fullStripOnly) {
+      this((LEDs leds, Section section) -> leds.apply(section, pattern), fullStripOnly);
+    }
+
+    private States(LEDPattern pattern) {
+      this(pattern, false);
     }
   }
 
@@ -115,35 +135,70 @@ public abstract class LEDs extends SubsystemBase {
    * before updating the LEDs.
    */
   protected static final boolean MIRROR_LEDS = true;
-  protected static final int ACTUAL_LENGTH = 26; // RobotConfig.getInstance().getLEDCount();
+
+  /*
+   * The length is a constant, rather than a RobotConfig setting, because the LEDs are created
+   * before the robot's config so that the code-loading pattern starts as soon as possible.
+   */
+  protected static final int ACTUAL_LENGTH = 26;
   protected static final int LENGTH = MIRROR_LEDS ? ACTUAL_LENGTH / 2 : ACTUAL_LENGTH;
   private static final int STATIC_LENGTH = LENGTH / 2;
   private static final int STATIC_SECTION_LENGTH = STATIC_LENGTH / 3;
   private static final int MIN_LOOP_CYCLE_COUNT = 10;
-  private static final double STROBE_FAST_DURATION = 0.1;
-  private static final double STROBE_SLOW_DURATION = 0.2;
-  private static final double BREATH_DURATION = 1.0;
-  private static final double PULSE_DURATION = 0.5;
-  private static final double RAINBOW_CYCLE_LENGTH = 30.0;
-  private static final double RAINBOW_DURATION = .25;
-  private static final double WAVE_EXPONENT = 0.4;
-  private static final double WAVE_FAST_CYCLE_LENGTH = 25.0;
-  private static final double WAVE_FAST_DURATION = 0.5;
-  private static final double WAVE_MEDIUM_DURATION = 0.75;
-  private static final double WAVE_SLOW_CYCLE_LENGTH = 25.0;
-  private static final double WAVE_SLOW_DURATION = 3.0;
-  private static final double WAVE_ALLIANCE_CYCLE_LENGTH = 15.0;
-  private static final double WAVE_ALLIANCE_DURATION = 2.0;
+
+  // pattern periods, in seconds
+  private static final double STROBE_FAST_PERIOD = 0.1;
+  private static final double STROBE_SLOW_PERIOD = 0.2;
+  private static final double BREATH_PERIOD = 1.0;
+  private static final double PULSE_PERIOD = 0.5;
+  private static final double WAVE_SLOW_PERIOD = 3.0;
+  private static final double WAVE_ALLIANCE_PERIOD = 2.0;
+  private static final double PRIDE_PERIOD = 5.0;
+  private static final int PRIDE_STRIPE_LENGTH = 3;
   private static final double AUTO_FADE_TIME = 2.5; // 3s nominal
   private static final double AUTO_FADE_MAX_TIME = 5.0; // Return to normal
 
+  private static final LEDPattern LOADING_PATTERN =
+      LEDPattern.solid(Color.WHITE).breathe(Seconds.of(BREATH_PERIOD));
+  private static final LEDPattern RED_ALLIANCE_PATTERN =
+      wave(Color.RED, Color.BLACK, WAVE_ALLIANCE_PERIOD);
+  private static final LEDPattern BLUE_ALLIANCE_PATTERN =
+      wave(Color.BLUE, Color.BLACK, WAVE_ALLIANCE_PERIOD);
+  private static final LEDPattern NO_ALLIANCE_PATTERN =
+      wave(new Color(255, 30, 0), Color.DARK_BLUE, WAVE_SLOW_PERIOD);
+  private static final LEDPattern PRIDE_PATTERN =
+      stripes(
+          List.of(
+              Color.BLACK,
+              Color.RED,
+              Color.ORANGE_RED,
+              Color.YELLOW,
+              Color.GREEN,
+              Color.BLUE,
+              Color.PURPLE,
+              Color.BLACK,
+              new Color(0.15, 0.3, 1.0),
+              Color.DEEP_PINK,
+              Color.WHITE,
+              Color.DEEP_PINK,
+              new Color(0.15, 0.3, 1.0)),
+          PRIDE_STRIPE_LENGTH,
+          PRIDE_PERIOD);
+
+  // a view of each section of the strip, to which patterns are applied
+  private final Map<Section, SectionView> sectionViews = new EnumMap<>(Section.class);
+
   // display a pattern while the code is loading
   protected LEDs() {
+    for (Section section : Section.values()) {
+      sectionViews.put(section, new SectionView(section));
+    }
+
     loadingNotifier =
         new Notifier(
             () -> {
               synchronized (this) {
-                breath(Section.FULL, Color.WHITE, Color.BLACK, System.currentTimeMillis() / 1000.0);
+                apply(Section.FULL, LOADING_PATTERN);
                 this.updateLEDs();
               }
             });
@@ -162,12 +217,16 @@ public abstract class LEDs extends SubsystemBase {
 
   /**
    * Request a state to be displayed on the LEDs. This method will display the state on the
-   * specified section of the LED strip if it is the highest priority state for that section.
+   * specified section of the LED strip if it is the highest priority state for that section and for
+   * the sections that contain it. A full-strip-only state is requested for the full strip.
    *
    * @param section the section of the LED strip on which to display the state
    * @param state the state to display
    */
   public void requestState(Section section, States state) {
+    if (state.fullStripOnly) {
+      section = Section.FULL;
+    }
     switch (section) {
       case FULL:
         fullStates.add(state);
@@ -200,46 +259,49 @@ public abstract class LEDs extends SubsystemBase {
     // stop loading notifier if running
     loadingNotifier.stop();
 
-    /* currently, we always use the entire (full) LED strip for all states
-     * if in the future we use smaller sections for some states, we will need
-     * to update this to add the default state to the appropriate sections.
-     */
+    // the default state is the lowest priority; requesting it for the full strip ensures that every
+    // part of the strip has a state to display
     this.requestState(Section.FULL, States.DEFAULT);
 
     // update internal state
     updateInternalState();
 
     /*
-     * select LED mode
-     *   if there is a state requested that use the full (entire) LED strip, display it
-     *   otherwise, display the shoulder state and then,
-     *      if there is a state requested that uses the static section, display it
-     *      otherwise, display the static low, mid, and high requested states
+     * Each part of the strip displays the highest-priority state requested for it or for a section
+     * that contains it: the full strip contains the shoulder and static sections, and the static
+     * section contains the static low, mid, and high sections.
      */
-    if (!fullStates.isEmpty()) {
-      States fullState = fullStates.first();
+    States fullState = fullStates.first();
+    States shoulderState = higherPriority(fullState, shoulderStates);
+    States staticState = higherPriority(fullState, staticStates);
+    States staticLowState = higherPriority(staticState, staticLowStates);
+    States staticMidState = higherPriority(staticState, staticMidStates);
+    States staticHighState = higherPriority(staticState, staticHighStates);
+
+    /*
+     * Display each state on the largest section on which it was selected, so that a pattern (e.g.,
+     * a wave) spans that section rather than restarting in each part of it.
+     */
+    boolean staticSame = staticLowState == staticMidState && staticMidState == staticHighState;
+    if (staticSame && staticLowState == fullState && shoulderState == fullState) {
       fullState.setter.accept(this, Section.FULL);
-      Logger.recordOutput("LEDS/state", fullState);
     } else {
-      States shoulderState = shoulderStates.first();
       shoulderState.setter.accept(this, Section.SHOULDER);
-      Logger.recordOutput("LEDS/shoulder state", shoulderState);
-      if (!staticStates.isEmpty()) {
-        States staticState = staticStates.first();
-        staticState.setter.accept(this, Section.STATIC);
-        Logger.recordOutput("LEDS/static state", staticState);
+      if (staticSame) {
+        staticLowState.setter.accept(this, Section.STATIC);
       } else {
-        States staticLowState = staticLowStates.first();
         staticLowState.setter.accept(this, Section.STATIC_LOW);
-        Logger.recordOutput("LEDS/low state", staticLowState);
-        States staticMidState = staticMidStates.first();
         staticMidState.setter.accept(this, Section.STATIC_MID);
-        Logger.recordOutput("LEDS/mid state", staticMidState);
-        States staticHighState = staticHighStates.first();
         staticHighState.setter.accept(this, Section.STATIC_HIGH);
-        Logger.recordOutput("LEDS/high state", staticHighState);
       }
     }
+
+    Logger.recordOutput("LEDS/state", fullState);
+    Logger.recordOutput("LEDS/shoulder state", shoulderState);
+    Logger.recordOutput("LEDS/static state", staticState);
+    Logger.recordOutput("LEDS/low state", staticLowState);
+    Logger.recordOutput("LEDS/mid state", staticMidState);
+    Logger.recordOutput("LEDS/high state", staticHighState);
 
     // update LEDs
     this.updateLEDs();
@@ -255,52 +317,57 @@ public abstract class LEDs extends SubsystemBase {
     LoggedTracer.record("LEDs");
   }
 
+  /**
+   * Returns the higher-priority of the specified state and the highest-priority requested state.
+   *
+   * @param state a state
+   * @param requestedStates the requested states, which may be empty
+   * @return the higher-priority state
+   */
+  private static States higherPriority(States state, TreeSet<States> requestedStates) {
+    if (requestedStates.isEmpty() || state.compareTo(requestedStates.first()) <= 0) {
+      return state;
+    }
+    return requestedStates.first();
+  }
+
   private void updateToDisabledPattern(Section section) {
     if (assignedAlliance) {
       if (Field2d.getInstance().getAlliance() == Alliance.RED) {
-        wave(section, Color.RED, Color.BLACK, WAVE_ALLIANCE_CYCLE_LENGTH, WAVE_ALLIANCE_DURATION);
+        apply(section, RED_ALLIANCE_PATTERN);
       } else {
-        wave(section, Color.BLUE, Color.BLACK, WAVE_ALLIANCE_CYCLE_LENGTH, WAVE_ALLIANCE_DURATION);
+        apply(section, BLUE_ALLIANCE_PATTERN);
       }
     } else {
-      wave(
-          section,
-          new Color(255, 30, 0),
-          Color.DARK_BLUE,
-          WAVE_SLOW_CYCLE_LENGTH,
-          WAVE_SLOW_DURATION);
+      apply(section, NO_ALLIANCE_PATTERN);
     }
   }
 
   private void updateToPridePattern() {
-    stripes(
-        Section.FULL,
-        List.of(
-            Color.BLACK,
-            Color.RED,
-            Color.ORANGE_RED,
-            Color.YELLOW,
-            Color.GREEN,
-            Color.BLUE,
-            Color.PURPLE,
-            Color.BLACK,
-            new Color(0.15, 0.3, 1.0),
-            Color.DEEP_PINK,
-            Color.WHITE,
-            Color.DEEP_PINK,
-            new Color(0.15, 0.3, 1.0)),
-        3,
-        5.0);
+    apply(Section.FULL, PRIDE_PATTERN);
     switch (Field2d.getInstance().getAlliance()) {
       case RED:
-        solid(Section.STATIC_LOW, Color.RED);
+        apply(Section.STATIC_LOW, LEDPattern.solid(Color.RED));
         break;
       case BLUE:
-        solid(Section.STATIC_LOW, Color.BLUE);
+        apply(Section.STATIC_LOW, LEDPattern.solid(Color.BLUE));
         break;
       default:
         break;
     }
+  }
+
+  /**
+   * Returns a pattern that lights a portion of the strip in green that shrinks to nothing over the
+   * auto fade time after the robot is disabled at the end of auto.
+   *
+   * @return the auto fade pattern
+   */
+  private LEDPattern autoFadePattern() {
+    return LEDPattern.solid(Color.GREEN)
+        .mask(
+            LEDPattern.progressMaskLayer(
+                () -> 1.0 - ((Timer.getTimestamp() - lastEnabledTime) / AUTO_FADE_TIME)));
   }
 
   private void updateInternalState() {
@@ -343,138 +410,97 @@ public abstract class LEDs extends SubsystemBase {
 
   public abstract Color8Bit getColor(int index);
 
-  private void solid(Section section, Color color) {
-    if (color != null) {
-      for (int i = section.start(); i < section.end(); i++) {
-        setLEDBuffer(i, color);
+  /**
+   * Applies the specified pattern to the specified section of the LED strip.
+   *
+   * @param section the section of the LED strip
+   * @param pattern the pattern to apply
+   */
+  private void apply(Section section, LEDPattern pattern) {
+    pattern.applyTo(sectionViews.get(section));
+  }
+
+  /**
+   * Returns a pattern that alternates between the specified color and off.
+   *
+   * @param color the color
+   * @param periodSecs the time for one on/off cycle, in seconds
+   * @return the strobe pattern
+   */
+  private static LEDPattern strobe(Color color, double periodSecs) {
+    return LEDPattern.solid(color).blink(Seconds.of(periodSecs / 2.0));
+  }
+
+  /**
+   * Returns a pattern that blends from one color to another and back along the section and scrolls
+   * toward the end of the section.
+   *
+   * @param c1 the first color
+   * @param c2 the second color
+   * @param periodSecs the time for the pattern to scroll the length of the section, in seconds
+   * @return the wave pattern
+   */
+  private static LEDPattern wave(Color c1, Color c2, double periodSecs) {
+    return LEDPattern.gradient(GradientType.CONTINUOUS, c1, c2)
+        .scrollAtRelativeVelocity(Hertz.of(1.0 / periodSecs));
+  }
+
+  /**
+   * Returns a pattern of stripes of the specified colors that scrolls along the section. Unlike
+   * WPILib's patterns, the stripes have a fixed length in LEDs; so, the full set of stripes may be
+   * longer than the section.
+   *
+   * @param colors the colors of the stripes
+   * @param stripeLength the length of each stripe, in LEDs
+   * @param periodSecs the time for all of the stripes to scroll past, in seconds
+   * @return the stripes pattern
+   */
+  private static LEDPattern stripes(List<Color> colors, int stripeLength, double periodSecs) {
+    return (reader, writer) -> {
+      int offset =
+          (int) (Timer.getTimestamp() % periodSecs / periodSecs * stripeLength * colors.size());
+      for (int i = 0; i < reader.getLength(); i++) {
+        int colorIndex =
+            (int) (Math.floor((double) (i - offset) / stripeLength) + colors.size())
+                % colors.size();
+        writer.setLED(i, colors.get(colors.size() - 1 - colorIndex));
       }
-    }
+    };
   }
 
-  private void solid(double percent, Color color) {
-    if (color != null) {
-      for (int i = 0; i < Math.clamp(LENGTH * percent, 0, LENGTH); i++) {
-        setLEDBuffer(i, color);
-      }
-    }
-  }
+  /** A view of a section of the LED strip, to which WPILib's LED patterns can be applied. */
+  private class SectionView implements LEDReader, LEDWriter {
+    private final int start;
+    private final int length;
 
-  private void strobe(Section section, Color color, double duration) {
-    boolean on = ((Timer.getTimestamp() % duration) / duration) > 0.5;
-    solid(section, on ? color : Color.BLACK);
-  }
-
-  private void breath(Section section, Color c1, Color c2) {
-    breath(section, c1, c2, Timer.getTimestamp());
-  }
-
-  private void breath(Section section, Color c1, Color c2, double timestamp) {
-    double x = ((timestamp % BREATH_DURATION) / BREATH_DURATION) * 2.0 * Math.PI;
-    double ratio = (Math.sin(x) + 1.0) / 2.0;
-    double red = (c1.red * (1 - ratio)) + (c2.red * ratio);
-    double green = (c1.green * (1 - ratio)) + (c2.green * ratio);
-    double blue = (c1.blue * (1 - ratio)) + (c2.blue * ratio);
-    solid(section, new Color(red, green, blue));
-  }
-
-  private void rainbow(Section section, double cycleLength, double duration) {
-    double x = (1 - ((Timer.getTimestamp() / duration) % 1.0)) * 180.0;
-    double xDiffPerLed = 180.0 / cycleLength;
-    for (int i = 0; i < section.end(); i++) {
-      x += xDiffPerLed;
-      x %= 180.0;
-      if (i >= section.start()) {
-        setLEDBuffer(i, Color.fromHSV((int) x, 255, 255));
-      }
-    }
-  }
-
-  private void wave(Section section, Color c1, Color c2, double cycleLength, double duration) {
-    double x = (1 - ((Timer.getTimestamp() % duration) / duration)) * 2.0 * Math.PI;
-    double xDiffPerLed = (2.0 * Math.PI) / cycleLength;
-    for (int i = 0; i < section.end(); i++) {
-      x += xDiffPerLed;
-      if (i >= section.start()) {
-        double ratio = (Math.pow(Math.sin(x), WAVE_EXPONENT) + 1.0) / 2.0;
-        if (Double.isNaN(ratio)) {
-          ratio = (-Math.pow(Math.sin(x + Math.PI), WAVE_EXPONENT) + 1.0) / 2.0;
-        }
-        if (Double.isNaN(ratio)) {
-          ratio = 0.5;
-        }
-        double red = (c1.red * (1 - ratio)) + (c2.red * ratio);
-        double green = (c1.green * (1 - ratio)) + (c2.green * ratio);
-        double blue = (c1.blue * (1 - ratio)) + (c2.blue * ratio);
-        setLEDBuffer(i, new Color(red, green, blue));
-      }
-    }
-  }
-
-  private void fire(Section section, double duration) {
-    double x = (1 - ((Timer.getTimestamp() % duration) / duration)) * 2.0 * Math.PI;
-    double[] heat = new double[section.end() - section.start()];
-    double xDiffPerLed = (2.0 * Math.PI) / heat.length;
-
-    for (int i = 0; i < heat.length; i++) {
-      x += xDiffPerLed;
-      heat[i] = (Math.sin(x) + 1.0) / 2.0; // Heat level between 0 and 1
+    private SectionView(Section section) {
+      this.start = section.start();
+      this.length = section.end() - section.start();
     }
 
-    for (int i = 0; i < heat.length; i++) {
-      double ratio = heat[i];
-      // Use shades of blue and orange for the fire effect
-      int red = (int) (255 * ratio);
-      int green = (int) (20 * ratio);
-      int blue = 0; // Blend blue and orange
-
-      // Simulate rising and falling effect
-      double sinValue = Math.sin(x + (i * 0.2));
-      int offset = (int) ((sinValue + 1) / 2 * 255); // Scale to 0-255
-
-      // Apply the color and intensity to the LED
-      setLEDBuffer(
-          section.start() + i,
-          new Color(
-              Math.max(0, red - offset), Math.max(0, green - offset), Math.max(0, blue - offset)));
-    }
-  }
-
-  private void pulse(Section section, double duration, int rValue, int gValue, int bValue) {
-    double x = (1 - ((Timer.getTimestamp() % duration) / duration)) * 2.0 * Math.PI;
-    double[] heat = new double[section.end() - section.start()];
-    double xDiffPerLed = (2.0 * Math.PI) / heat.length;
-
-    for (int i = 0; i < heat.length; i++) {
-      x += xDiffPerLed;
-      heat[i] = (Math.sin(x) + 1.0) / 2.0; // Heat level between 0 and 1
+    @Override
+    public int getLength() {
+      return length;
     }
 
-    for (int i = 0; i < heat.length; i++) {
-      double ratio = heat[i];
-
-      // Blue color
-      int red = (int) (rValue * ratio);
-      int green = (int) (gValue * ratio);
-      int blue = (int) (bValue * ratio);
-
-      // Simulate rising and falling effect
-      int offset = (int) (2 * Math.sin(x + (i * 0.2)));
-
-      // Apply the color to the LED
-      setLEDBuffer(
-          section.start() + i,
-          new Color(
-              Math.max(0, red - offset), Math.max(0, green - offset), Math.max(0, blue - offset)));
+    @Override
+    public int getRed(int index) {
+      return getColor(start + index).red;
     }
-  }
 
-  private void stripes(Section section, List<Color> colors, int length, double duration) {
-    int offset = (int) (Timer.getTimestamp() % duration / duration * length * colors.size());
-    for (int i = section.start(); i < section.end(); i++) {
-      int colorIndex =
-          (int) (Math.floor((double) (i - offset) / length) + colors.size()) % colors.size();
-      colorIndex = colors.size() - 1 - colorIndex;
-      setLEDBuffer(i, colors.get(colorIndex));
+    @Override
+    public int getGreen(int index) {
+      return getColor(start + index).green;
+    }
+
+    @Override
+    public int getBlue(int index) {
+      return getColor(start + index).blue;
+    }
+
+    @Override
+    public void setRGB(int index, int r, int g, int b) {
+      setLEDBuffer(start + index, new Color(r, g, b));
     }
   }
 

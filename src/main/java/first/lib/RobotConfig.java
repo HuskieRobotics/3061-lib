@@ -847,24 +847,15 @@ public abstract class RobotConfig {
   }
 
   /**
-   * Returns the hardware driving the LEDs. Defaults to RIO for using the roboRIO and WPILib's
-   * AddressableLED class.
+   * Returns the hardware driving the LEDs. Defaults to SYSTEMCORE for an LED strip connected to one
+   * of SystemCore's SMART I/O ports and driven by WPILib's AddressableLED class.
    */
   public LED_HARDWARE getLEDHardware() {
-    return LED_HARDWARE.RIO;
-  }
-
-  /**
-   * Returns the number of LEDs in the LED strip on the robot. Defaults to 0.
-   *
-   * @return the number of LEDs in the LED strip on the robot
-   */
-  public int getLEDCount() {
-    return 0;
+    return LED_HARDWARE.SYSTEMCORE;
   }
 
   public enum LED_HARDWARE {
-    RIO,
+    SYSTEMCORE,
     CANDLE
   }
 
