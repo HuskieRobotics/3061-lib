@@ -51,7 +51,7 @@ public class GyroIOPigeon2Phoenix6 implements GyroIO {
     // bus will be refreshed at the same time by Phoenix6Util; so, there is no need to refresh any
     // StatusSignals in this class.
     Phoenix6Util.registerSignals(
-        true,
+        this.gyro.getNetwork(),
         this.yawStatusSignal,
         this.angularVelocityZStatusSignal,
         this.pitchStatusSignal,
