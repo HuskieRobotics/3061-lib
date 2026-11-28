@@ -67,7 +67,12 @@ public interface SwerveDrivetrainIO {
     double driveSupplyLimitAmps = 0.0;
     double driveSupplyLowerLimitAmps = 0.0;
     double driveSupplyLowerTimeSecs = 0.0;
+    // the gyro's heading used for odometry (CTRE's RawHeading), wrapped to [-180, 180] degrees
+    // since WPILib 2027's Rotation2d wraps its angle
     double rawHeadingDeg = 0.0;
+    // the gyro's yaw, which is continuous: it isn't wrapped and keeps increasing (or decreasing)
+    // past a full turn
+    double yawDeg = 0.0;
     double pitchDeg = 0.0;
     double rollDeg = 0.0;
     // acceleration measured by the gyro, which includes gravity
@@ -93,6 +98,9 @@ public interface SwerveDrivetrainIO {
     double[] odometryTimestamps = new double[] {};
     double[] odometryCTRETimestamps = new double[] {};
     Rotation2d[] odometryYawPositions = new Rotation2d[] {};
+    // the gyro's continuous yaw at each odometry sample, for detecting jumps in the gyro's yaw;
+    // odometry uses odometryYawPositions
+    double[] odometryContinuousYawDeg = new double[] {};
 
     Rotation2d averageSwerveReferenceAngle = new Rotation2d();
     Rotation2d averageSwerveMeasuredAngle = new Rotation2d();

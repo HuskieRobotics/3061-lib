@@ -41,6 +41,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
@@ -353,11 +354,14 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   private final Lock odometryLock = new ReentrantLock();
   List<Queue<Double>> drivePositionQueues = new ArrayList<>();
   List<Queue<Double>> steerPositionQueues = new ArrayList<>();
-  Queue<Double> gyroYawQueue;
+  Queue<Double> continuousGyroYawQueue;
+  Queue<Double> rawHeadingQueue;
   Queue<Double> timestampQueue;
   Queue<Double> ctreTimestampQueue;
 
   // gyro status signals
+  private StatusSignal<Angle> odometryYawStatusSignal;
+  private StatusSignal<Angle> yawStatusSignal;
   private StatusSignal<Angle> pitchStatusSignal;
   private StatusSignal<Angle> rollStatusSignal;
   private StatusSignal<LinearAcceleration> xAccelStatusSignal;
@@ -497,12 +501,26 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       this.drivePositionQueues.add(new ArrayBlockingQueue<>(20));
       this.steerPositionQueues.add(new ArrayBlockingQueue<>(20));
     }
-    this.gyroYawQueue = new ArrayBlockingQueue<>(20);
+    this.continuousGyroYawQueue = new ArrayBlockingQueue<>(20);
+    this.rawHeadingQueue = new ArrayBlockingQueue<>(20);
     this.timestampQueue = new ArrayBlockingQueue<>(20);
     this.ctreTimestampQueue = new ArrayBlockingQueue<>(20);
 
     this.registerTelemetry(this::updateTelemetry);
 
+    this.odometryYawStatusSignal = this.getPigeon2().getYaw().clone();
+
+    // log the yaw signal's update frequency once to confirm that the yaw is sent at least as often
+    // as the odometry loop runs; otherwise, consecutive continuous yaw samples repeat a value
+    // FIXME: remove this once verified on a real robot
+    double yawUpdateFrequencyHz = this.odometryYawStatusSignal.getAppliedUpdateFrequency();
+    Logger.recordOutput(SUBSYSTEM_NAME + "/YawUpdateFrequencyHz", yawUpdateFrequencyHz);
+    Logger.recordOutput(SUBSYSTEM_NAME + "/OdometryFrequencyHz", this.getOdometryFrequency());
+    System.out.printf(
+        "Drivetrain: Pigeon yaw update frequency %.1f Hz; odometry frequency %.1f Hz%n",
+        yawUpdateFrequencyHz, this.getOdometryFrequency());
+
+    this.yawStatusSignal = this.getPigeon2().getYaw();
     this.rollStatusSignal = this.getPigeon2().getRoll();
     this.pitchStatusSignal = this.getPigeon2().getPitch();
     this.xAccelStatusSignal = this.getPigeon2().getAccelerationX();
@@ -514,6 +532,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
 
     Phoenix6Util.registerSignals(
         this.getPigeon2().getNetwork(),
+        yawStatusSignal,
         rollStatusSignal,
         pitchStatusSignal,
         xAccelStatusSignal,
@@ -559,7 +578,10 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       this.steerPositionQueues.get(i).offer(state.ModuleVelocities[i].angle.getDegrees());
     }
 
-    this.gyroYawQueue.offer(state.RawHeading.getDegrees());
+    this.rawHeadingQueue.offer(state.RawHeading.getDegrees());
+
+    this.continuousGyroYawQueue.offer(
+        this.odometryYawStatusSignal.refresh().getValue().in(Degrees));
 
     // convert from the timebase used by getCurrentTimeSeconds to the FPGA timebase to enable
     // replays
@@ -647,11 +669,14 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     inputs.drivetrain.measuredChassisVelocities = this.getState().Velocity;
 
     inputs.drivetrain.averageDriveCurrent = this.getAverageDriveCurrent(inputs);
+    // RawHeading is a Rotation2d; so, this is wrapped to [-180, 180] degrees (see yawDeg below for
+    // the continuous yaw)
     inputs.drivetrain.rawHeadingDeg = this.getState().RawHeading.getDegrees();
 
     inputs.drivetrain.gyroConnected =
         connectedDebouncer.calculate(
             BaseStatusSignal.isAllGood(
+                yawStatusSignal,
                 pitchStatusSignal,
                 rollStatusSignal,
                 xAccelStatusSignal,
@@ -661,6 +686,8 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
                 yGravityStatusSignal,
                 zGravityStatusSignal));
 
+    // the Pigeon's yaw is continuous; it isn't wrapped as a Rotation2d's angle is
+    inputs.drivetrain.yawDeg = this.yawStatusSignal.getValue().in(Degrees);
     inputs.drivetrain.pitchDeg = this.pitchStatusSignal.getValue().in(Degrees);
     inputs.drivetrain.rollDeg = this.rollStatusSignal.getValue().in(Degrees);
     inputs.drivetrain.xAccelG = this.xAccelStatusSignal.getValue().in(Gs);
@@ -695,8 +722,12 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     }
 
     inputs.drivetrain.odometryYawPositions =
-        this.gyroYawQueue.stream().map(Rotation2d::fromDegrees).toArray(Rotation2d[]::new);
-    this.gyroYawQueue.clear();
+        this.rawHeadingQueue.stream().map(Rotation2d::fromDegrees).toArray(Rotation2d[]::new);
+    this.rawHeadingQueue.clear();
+
+    inputs.drivetrain.odometryContinuousYawDeg =
+        this.continuousGyroYawQueue.stream().mapToDouble(Double::valueOf).toArray();
+    this.continuousGyroYawQueue.clear();
 
     for (int i = 0; i < this.getModules().length; i++) {
       inputs.swerve[i].odometryDrivePositionsMeters =
