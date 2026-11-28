@@ -378,13 +378,21 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Returns the raw heading of the drivetrain as reported by the gyro in degrees. Usually, the
-   * getRotation method should be invoked instead.
+   * Returns the yaw of the drivetrain as reported by the gyro in degrees. Unlike {@link
+   * #getRotation()} and the raw heading used for odometry, this angle is continuous: it isn't
+   * wrapped to [-180, 180] degrees, so it keeps increasing (or decreasing) past a full turn as the
+   * robot rotates (e.g., two counterclockwise turns from zero is 720 degrees). This makes it
+   * suitable for counting rotations or detecting a jump in the gyro's yaw (e.g., a gyro that drops
+   * off the CAN bus and reports zero). It is the gyro's yaw, not the robot's field-relative
+   * rotation; usually, the getRotation method should be invoked instead.
    *
-   * @return the raw heading of the drivetrain as reported by the gyro in degrees
+   * <p>WPILib 2027's Rotation2d wraps its angle to [-180, 180] degrees; so, construct a Rotation2d
+   * from this value only when the wrapping doesn't matter.
+   *
+   * @return the continuous yaw of the drivetrain as reported by the gyro in degrees
    */
   public double getYawDeg() {
-    return this.inputs.drivetrain.rawHeadingDeg;
+    return this.inputs.drivetrain.yawDeg;
   }
 
   /**
