@@ -6,6 +6,7 @@ import static first.robot.Constants.*;
 import first.lib.RobotConfig;
 import first.lib.util.FieldConstants;
 import first.lib.util.LoggedTracer;
+import first.lib.util.LoggedTunableBoolean;
 import first.lib.util.LoggedTunableNumber;
 import first.lib.util.RobotOdometry;
 import first.lib.vision.VisionIO.PoseObservation;
@@ -17,7 +18,10 @@ import java.util.Map;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
+import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.fields.Field;
 import org.wpilib.framework.RobotBase;
@@ -101,6 +105,13 @@ public class Vision extends SubsystemBase {
   private List<List<Pose3d>> robotPosesAccepted;
   private List<List<Pose3d>> robotPosesRejected;
 
+  private final CameraTransformCalibrator cameraTransformCalibrator;
+
+  // a dashboard button (e.g., an Elastic Toggle Button) that starts calibrating the robot-to-camera
+  // transforms; readAndWrite is true so that it works when tuning mode is disabled
+  private final LoggedTunableBoolean calibrateCameraTransformsButton =
+      new LoggedTunableBoolean("Vision/Calibrate Camera Transforms", false, true);
+
   private final LoggedTunableNumber latencyAdjustmentSeconds =
       new LoggedTunableNumber("Vision/LatencyAdjustmentSeconds", 0.0);
   private final LoggedTunableNumber ambiguityScaleFactor =
@@ -173,6 +184,37 @@ public class Vision extends SubsystemBase {
       aprilTagsPoses[i] = this.layout.getTags().get(i).getPose();
     }
     Logger.recordOutput(SUBSYSTEM_NAME + "/AprilTagsPoses", aprilTagsPoses);
+
+    this.cameraTransformCalibrator = new CameraTransformCalibrator(visionIOs.length);
+    new Trigger(calibrateCameraTransformsButton::get).onTrue(getCalibrateCameraTransformsCommand());
+  }
+
+  /**
+   * Returns a command that calibrates each camera's robot-to-camera transform. The robot must be
+   * stationary at each camera's {@link
+   * first.lib.RobotConfig.CameraConfig#poseForRobotToCameraTransformCalibration()} with the camera
+   * able to see the AprilTags. The command collects observations for {@link
+   * VisionConstants#CAMERA_CALIBRATION_DURATION_SECS} seconds and then logs and prints the average
+   * transform for each camera (see {@link CameraTransformCalibrator}). It runs while the robot is
+   * disabled.
+   *
+   * <p>This command is started by the "Vision/Calibrate Camera Transforms" dashboard button (under
+   * /Tuning in NetworkTables), which it resets when it ends.
+   *
+   * @return the command
+   */
+  public Command getCalibrateCameraTransformsCommand() {
+    return Commands.sequence(
+            Commands.runOnce(cameraTransformCalibrator::start),
+            Commands.waitSeconds(CAMERA_CALIBRATION_DURATION_SECS),
+            Commands.runOnce(cameraTransformCalibrator::finish))
+        .finallyDo(
+            () -> {
+              cameraTransformCalibrator.stop();
+              calibrateCameraTransformsButton.set(false);
+            })
+        .ignoringDisable(true)
+        .withName("CalibrateCameraTransforms");
   }
 
   /**
@@ -288,8 +330,9 @@ public class Vision extends SubsystemBase {
         if (observation.timestamp() < Timer.getTimestamp()
             && this.lastTimestamps[cameraIndex] < observation.timestamp()) {
 
-          if (CALIBRATE_CAMERA_TRANSFORMS) {
+          if (cameraTransformCalibrator.isCollecting()) {
             logCameraTransforms(cameraIndex, observation);
+            cameraTransformCalibrator.addObservation(cameraIndex, observation);
           }
 
           // Initialize logging values
@@ -638,7 +681,8 @@ public class Vision extends SubsystemBase {
   }
 
   private void logCameraTransforms(int cameraIndex, PoseObservation observation) {
-    // this is the pose of the robot when centered on the reef face that faces the driver station
+    // the robot-to-camera transform for this observation, assuming that the robot is at the
+    // camera's calibration pose
     Pose3d cameraPose = observation.cameraPose();
     Transform3d robotToCameraTransform =
         cameraPose.minus(
