@@ -10,7 +10,12 @@ public final class VisionConstants {
   public static final String SUBSYSTEM_NAME = "Vision";
 
   public static final boolean ENABLE_POSE_PERSISTENCE_LOGGING = false;
-  public static final boolean CALIBRATE_CAMERA_TRANSFORMS = false;
+
+  // collecting observations to calibrate the robot-to-camera transforms; see
+  // CameraTransformCalibrator
+  public static final double CAMERA_CALIBRATION_DURATION_SECS = 5.0;
+  public static final double CAMERA_CALIBRATION_MAX_TRANSLATION_OUTLIER_METERS = 0.05;
+  public static final double CAMERA_CALIBRATION_MAX_ROTATION_OUTLIER_DEGREES = 5.0;
 
   // an accepted pose must be within this many seconds of the current time in order to qualify for
   // resetting the robot's pose with the reset pose to vision command
