@@ -90,13 +90,12 @@ public class BFG {
    * disabled after teleop has been enabled while connected to the FMS.
    */
   private void logFinalData() {
-    if (
-    /*DriverStation.isFMSAttached() && */ !hasTeleopStarted && DriverStation.isTeleopEnabled()) {
+    if (DriverStation.isFMSAttached() && !hasTeleopStarted && DriverStation.isTeleopEnabled()) {
       hasTeleopStarted = true;
     }
 
     if (DriverStation.isDisabled()
-        // && DriverStation.isFMSAttached()
+        && DriverStation.isFMSAttached()
         && hasTeleopStarted
         && !hasLoggedFinalData
         && sensor.isConnected()) {
