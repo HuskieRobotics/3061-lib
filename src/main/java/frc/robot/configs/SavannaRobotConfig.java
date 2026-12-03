@@ -39,7 +39,7 @@ public class SavannaRobotConfig extends RobotConfig {
 
   private static final double TRACKWIDTH_METERS = 0.628650;
   private static final double WHEELBASE_METERS = 0.476250;
-  private static final double WHEEL_RADIUS_METERS = 0.0515507563;
+  private static final double WHEEL_RADIUS_METERS = 0.04886315737;
   private static final Translation2d FRONT_RIGHT_CORNER_POSITION =
       new Translation2d(0.302940, -0.379140);
 
@@ -193,7 +193,7 @@ public class SavannaRobotConfig extends RobotConfig {
           .poseForRobotToCameraTransformCalibration(ROBOT_TO_TAG_13_RIGHT_CAMERA)
           .id(BR_CAMERA_SERIAL_NUMBER)
           .location("BR")
-          .width(1800)
+          .width(1920)
           .height(1200)
           .exposure(DAA1920_160UM_EXPOSURE)
           .gain(MONO_GAIN)
@@ -205,7 +205,7 @@ public class SavannaRobotConfig extends RobotConfig {
           .poseForRobotToCameraTransformCalibration(ROBOT_TO_TAG_13_LEFT_CAMERA)
           .id(BL_CAMERA_SERIAL_NUMBER)
           .location("BL")
-          .width(1800)
+          .width(1920)
           .height(1200)
           .exposure(DAA1920_160UM_EXPOSURE)
           .gain(MONO_GAIN)
@@ -229,7 +229,7 @@ public class SavannaRobotConfig extends RobotConfig {
           .poseForRobotToCameraTransformCalibration(ROBOT_TO_TAG_13_BACK_CAMERAS)
           .id(BCH_CAMERA_SERIAL_NUMBER)
           .location("BCH")
-          .width(1800)
+          .width(1920)
           .height(1200)
           .exposure(DAA1920_160UM_EXPOSURE)
           .gain(MONO_GAIN)
