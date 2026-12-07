@@ -25,7 +25,6 @@ import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.geometry.Twist2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.numbers.N1;
@@ -798,7 +797,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     // The skid ratio is derived from inputs.drivetrain.swerveMeasuredStates, which is a single
     // snapshot of the module velocities taken once per iteration, so it is the same for every
     // sample drained below.
-    boolean skidding = this.computeSkidRatio() >= SKID_RATIO_THRESHOLD;
+    boolean skidding =
+        this.computeSkidRatio(this.computeGyroAngularVelocity(sampleCount)) >= SKID_RATIO_THRESHOLD;
 
     for (int i = 0; i < sampleCount; i++) {
       if (!isOdometrySampleValid(i)) {
@@ -820,19 +820,57 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
+   * Returns the robot's angular velocity, as measured by the gyro, over the interval from the last
+   * accepted odometry sample to the newest sample drained in this iteration.
+   *
+   * <p>This is derived from the queued yaw samples rather than from a separate angular velocity
+   * signal so that it shares a timebase with the odometry samples it is used to correct, and so
+   * that replaying a log recorded before this was introduced still exercises skid detection.
+   *
+   * @param sampleCount the number of odometry samples drained in this iteration
+   * @return the angular velocity in radians per second, or 0.0 if there is no interval to measure
+   */
+  private double computeGyroAngularVelocity(int sampleCount) {
+    if (sampleCount == 0 || this.lastAcceptedOdometryTimestamp < 0.0) {
+      return 0.0;
+    }
+
+    double elapsedTime =
+        inputs.drivetrain.odometryTimestamps[sampleCount - 1] - this.lastAcceptedOdometryTimestamp;
+    if (elapsedTime <= 0.0) {
+      return 0.0;
+    }
+
+    // Subtract the headings as plain radians, for the reasons described in isOdometrySampleValid.
+    // Rotation2d.minus would wrap the difference and alias any interval in which the robot turned
+    // more than half a revolution, such as one spanning a run of rejected samples.
+    return (inputs.drivetrain.odometryYawPositions[sampleCount - 1].getRadians()
+            - this.lastAcceptedOdometryYaw.getRadians())
+        / elapsedTime;
+  }
+
+  /**
    * Returns the ratio between the translational speed of the fastest module and that of the
    * slowest, after the rotational component of each module's velocity has been removed. A robot
    * that is tracking cleanly has all four modules translating at the same speed, giving a ratio of
    * 1.0; a wheel that is slipping spins faster than the rest and drives the ratio up. Refer to
    * https://www.pramit.gg/post/is-my-robot-skidding for details.
    *
+   * <p>The rotational component is derived from the gyro rather than from the modules. A robot
+   * pinned against a field element typically breaks traction on one side while the other side
+   * grips, and inverse kinematics attributes that left-to-right difference to rotation. Removing
+   * that phantom rotation evens out the translational speeds and hides the skid. In a log of the
+   * robot being driven into the hub, the right modules spun at 3 m/s while the left modules and the
+   * gyro were nearly still, yet the module-derived rotation held the ratio near 2.2.
+   *
+   * @param omegaRadiansPerSecond the robot's angular velocity as measured by the gyro
    * @return the skid ratio, or 1.0 if the robot is not translating enough to compute one
    */
-  private double computeSkidRatio() {
-    SwerveDriveKinematics kinematics = RobotConfig.getInstance().getSwerveDriveKinematics();
-    ChassisSpeeds speeds = kinematics.toChassisSpeeds(inputs.drivetrain.swerveMeasuredStates);
+  private double computeSkidRatio(double omegaRadiansPerSecond) {
     SwerveModuleState[] rotationOnly =
-        kinematics.toSwerveModuleStates(new ChassisSpeeds(0, 0, speeds.omegaRadiansPerSecond));
+        RobotConfig.getInstance()
+            .getSwerveDriveKinematics()
+            .toSwerveModuleStates(new ChassisSpeeds(0, 0, omegaRadiansPerSecond));
 
     double maxTranslation = 0.0;
     double minTranslation = Double.POSITIVE_INFINITY;
@@ -855,9 +893,13 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     }
 
     double skidRatio = 1.0;
-    // only calculate the skid ratio if the robot has a significant translation
-    if (minTranslation > 1e-4 && maxTranslation > .01) {
-      skidRatio = maxTranslation / minTranslation;
+    // Only calculate the skid ratio if the robot is translating fast enough for it to mean
+    // something; near a standstill, sensor noise alone produces ratios in the hundreds. The slowest
+    // module's speed is floored rather than required to be nonzero, because a module that is not
+    // moving at all while another is moving -- one gripping while the rest spin -- is the strongest
+    // indication of skid there is.
+    if (maxTranslation > SKID_RATIO_MIN_TRANSLATION_MPS) {
+      skidRatio = maxTranslation / Math.max(minTranslation, 1e-4);
     }
     Logger.recordOutput(SUBSYSTEM_NAME + "/skidRatio", skidRatio);
 

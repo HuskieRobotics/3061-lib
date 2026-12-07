@@ -17,7 +17,22 @@ public class SwerveDrivetrainConstants {
   public static final double TILT_THRESHOLD_DEG = 5.0;
   public static final double UNTILT_VELOCITY_MPS = 0.5;
 
+  /**
+   * Skid ratio at or above which the modules are considered to be slipping and their distances are
+   * corrected before being integrated. Correcting when nothing is slipping is not free: the
+   * correction keeps the smallest of four noisy translations, which biases the distance low, so
+   * this must stay above 1.0. Against a log of the robot being driven into the hub, 2.0 and 3.0
+   * both catch over 90% of the iterations in which the robot was pinned; distinguishing between
+   * them requires a log of ordinary driving.
+   */
   public static final double SKID_RATIO_THRESHOLD = 2.0;
+
+  /**
+   * Translational speed, in meters per second, that the fastest module must exceed before the skid
+   * ratio is computed. Below this, the ratio is dominated by noise and the distance that the
+   * correction could affect is negligible.
+   */
+  public static final double SKID_RATIO_MIN_TRANSLATION_MPS = 0.25;
 
   public static final double SYSTEM_TEST_VELOCITY_TOLERANCE_MPS = 0.25;
   public static final double SYSTEM_TEST_ANGLE_TOLERANCE_ROT = Units.degreesToRotations(10.0);
