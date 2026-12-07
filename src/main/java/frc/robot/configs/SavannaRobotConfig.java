@@ -218,7 +218,7 @@ public class SavannaRobotConfig extends RobotConfig {
           .poseForRobotToCameraTransformCalibration(ROBOT_TO_TAG_13_BACK_CAMERAS)
           .id(BCL_CAMERA_SERIAL_NUMBER)
           .location("BCL")
-          .width(1800)
+          .width(1280)
           .height(960)
           .exposure(DAA1280_54UM_EXPOSURE)
           .gain(MONO_GAIN)
