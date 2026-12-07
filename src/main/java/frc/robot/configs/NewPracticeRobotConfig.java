@@ -15,22 +15,22 @@ public class NewPracticeRobotConfig extends RobotConfig {
   private static final int FRONT_LEFT_MODULE_DRIVE_MOTOR = 37;
   private static final int FRONT_LEFT_MODULE_STEER_MOTOR = 61;
   private static final int FRONT_LEFT_MODULE_STEER_ENCODER = 14;
-  private static final double FRONT_LEFT_MODULE_STEER_OFFSET_ROT = -0.117676 + 0.5;
+  private static final double FRONT_LEFT_MODULE_STEER_OFFSET_ROT = 0.382324;
 
   private static final int FRONT_RIGHT_MODULE_DRIVE_MOTOR = 40;
   private static final int FRONT_RIGHT_MODULE_STEER_MOTOR = 25;
   private static final int FRONT_RIGHT_MODULE_STEER_ENCODER = 17;
-  private static final double FRONT_RIGHT_MODULE_STEER_OFFSET_ROT = -0.028809 + 0.5;
+  private static final double FRONT_RIGHT_MODULE_STEER_OFFSET_ROT = 0.370605;
 
   private static final int BACK_LEFT_MODULE_DRIVE_MOTOR = 39;
   private static final int BACK_LEFT_MODULE_STEER_MOTOR = 60;
   private static final int BACK_LEFT_MODULE_STEER_ENCODER = 8;
-  private static final double BACK_LEFT_MODULE_STEER_OFFSET_ROT = -0.378906 + 0.5;
+  private static final double BACK_LEFT_MODULE_STEER_OFFSET_ROT = 0.046143;
 
   private static final int BACK_RIGHT_MODULE_DRIVE_MOTOR = 38;
   private static final int BACK_RIGHT_MODULE_STEER_MOTOR = 59;
   private static final int BACK_RIGHT_MODULE_STEER_ENCODER = 11;
-  private static final double BACK_RIGHT_MODULE_STEER_OFFSET_ROT = 0.157959 - 0.5;
+  private static final double BACK_RIGHT_MODULE_STEER_OFFSET_ROT = -0.412109;
   private static final int GYRO_ID = 3;
 
   private static final double TRACKWIDTH_METERS = 0.57785; // 22.75
