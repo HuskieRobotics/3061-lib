@@ -1143,8 +1143,14 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Constrains the estimated pose to the field if it has drifted slightly off of it due to wheel
-   * slip.
+   * Constrains the estimated pose to the field if the robot has drifted slightly off of it due to
+   * wheel slip.
+   *
+   * <p>The pose is the center of the robot, but it is the bumpers that meet the field's walls. So,
+   * the entire robot, not just its center, is kept on the field: the center is kept at least half
+   * of the robot's footprint, at its current heading, away from each wall. This assumes that the
+   * bumpers are centered on the robot. A robot whose config doesn't specify its dimensions with
+   * bumpers is treated as a point, which constrains only its center.
    *
    * <p>Only small excursions are corrected. A pose that is far off of the field is the result of
    * corrupt odometry rather than slip, and clamping it would pin the robot to a field corner and
@@ -1155,9 +1161,22 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * @param pose the current estimated pose
    */
   private void constrainPoseToField(Pose2d pose) {
-    double constrainedX = Math.clamp(pose.getX(), 0.0, FieldConstants.fieldLength);
-    double constrainedY = Math.clamp(pose.getY(), 0.0, FieldConstants.fieldWidth);
+    // half of the extent of the robot's footprint along each of the field's axes; for a rectangle
+    // rotated by theta, that's (length * |cos(theta)| + width * |sin(theta)|) / 2 along the x axis
+    // and (length * |sin(theta)| + width * |cos(theta)|) / 2 along the y axis
+    double halfLength = RobotConfig.getInstance().getRobotLengthWithBumpersMeters() / 2.0;
+    double halfWidth = RobotConfig.getInstance().getRobotWidthWithBumpersMeters() / 2.0;
+    double cos = Math.abs(pose.getRotation().getCos());
+    double sin = Math.abs(pose.getRotation().getSin());
+    double halfExtentX = halfLength * cos + halfWidth * sin;
+    double halfExtentY = halfLength * sin + halfWidth * cos;
 
+    double constrainedX =
+        Math.clamp(pose.getX(), halfExtentX, FieldConstants.fieldLength - halfExtentX);
+    double constrainedY =
+        Math.clamp(pose.getY(), halfExtentY, FieldConstants.fieldWidth - halfExtentY);
+
+    // how far the robot extends past the field's boundary
     double errorX = Math.abs(pose.getX() - constrainedX);
     double errorY = Math.abs(pose.getY() - constrainedY);
     double error = Math.max(errorX, errorY);
@@ -1173,7 +1192,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     Logger.recordOutput(
         SUBSYSTEM_NAME + "/ConstrainPoseToFieldCount", this.constrainPoseToFieldCount);
-    Logger.recordOutput(SUBSYSTEM_NAME + "/PoseOutsideFieldMeters", error);
+    Logger.recordOutput(SUBSYSTEM_NAME + "/RobotOutsideFieldMeters", error);
   }
 
   /**

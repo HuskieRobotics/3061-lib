@@ -71,18 +71,19 @@ public class SwerveDrivetrainConstants {
   public static final double ODOMETRY_MIN_YAW_DELTA_DEG = 7.5;
 
   /**
-   * Maximum distance, in meters, that the estimated pose may be outside of the field before it is
-   * no longer constrained back onto the field. Small excursions are caused by wheel slip and are
-   * worth correcting. Larger excursions indicate corrupt odometry; pinning the pose to the field
-   * boundary in that case would destroy an otherwise recoverable estimate.
+   * Maximum distance, in meters, that the robot (including its bumpers) may extend past the field's
+   * boundary before its pose is no longer constrained back onto the field. Small excursions are
+   * caused by wheel slip and are worth correcting. Larger excursions indicate corrupt odometry;
+   * pinning the pose to the field boundary in that case would destroy an otherwise recoverable
+   * estimate.
    */
   public static final double CONSTRAIN_POSE_TO_FIELD_MAX_ERROR_METERS = 1.0;
 
   /**
-   * Distance, in meters, that the estimated pose must be outside of the field before it is
-   * constrained back onto the field. Resetting the pose clears the pose estimator's vision
-   * corrections, so this deadband avoids resetting the pose on every loop iteration while the robot
-   * is pressed against a wall.
+   * Distance, in meters, that the robot (including its bumpers) must extend past the field's
+   * boundary before its pose is constrained back onto the field. Resetting the pose clears the pose
+   * estimator's vision corrections, so this deadband avoids resetting the pose on every loop
+   * iteration while the robot is pressed against a wall.
    */
   public static final double CONSTRAIN_POSE_TO_FIELD_DEADBAND_METERS = 0.05;
 
