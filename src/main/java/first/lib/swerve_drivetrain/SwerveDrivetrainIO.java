@@ -95,11 +95,17 @@ public interface SwerveDrivetrainIO {
     int successfulDAQs;
     int failedDAQs;
 
+    /**
+     * Incremented whenever the odometry queues were full and the oldest sample had to be evicted. A
+     * non-zero value means a loop overrun exceeded the queues' buffering capacity.
+     */
+    int droppedOdometrySamples;
+
     double[] odometryTimestamps = new double[] {};
     double[] odometryCTRETimestamps = new double[] {};
     Rotation2d[] odometryYawPositions = new Rotation2d[] {};
-    // the gyro's continuous yaw at each odometry sample, for detecting jumps in the gyro's yaw;
-    // odometry uses odometryYawPositions
+    // the gyro's continuous yaw at each odometry sample, for detecting jumps in the gyro's yaw and
+    // measuring its angular velocity; odometry uses odometryYawPositions
     double[] odometryContinuousYawDeg = new double[] {};
 
     Rotation2d averageSwerveReferenceAngle = new Rotation2d();

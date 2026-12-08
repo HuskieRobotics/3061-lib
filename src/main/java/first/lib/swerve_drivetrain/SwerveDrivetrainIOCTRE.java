@@ -359,6 +359,10 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   Queue<Double> timestampQueue;
   Queue<Double> ctreTimestampQueue;
 
+  // incremented whenever the queues are full and the oldest sample has to be evicted; a non-zero
+  // value means a loop overrun exceeded ODOMETRY_QUEUE_CAPACITY_SECONDS of buffering
+  private int droppedOdometrySampleCount = 0;
+
   // gyro status signals
   private StatusSignal<Angle> odometryYawStatusSignal;
   private StatusSignal<Angle> yawStatusSignal;
@@ -487,7 +491,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
         driveFacingAngleThetaKp.get(),
         driveFacingAngleThetaKi.get(),
         driveFacingAngleThetaKd.get());
-    this.driveFacingAngleRequest.HeadingController.enableContinuousInput(0, Math.PI * 2);
+    this.driveFacingAngleRequest.HeadingController.enableContinuousInput(-Math.PI, Math.PI);
 
     // always define 0° (towards the red alliance) as "forward"; the Drivetrain subsystem handles
     //  the definition of forward based on the current alliance
@@ -496,15 +500,22 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     this.driveFieldCentricRequest.ForwardPerspective =
         SwerveRequest.ForwardPerspectiveValue.BlueAlliance;
 
-    // create queues for updates from CTRE's odometry thread
+    // create queues for updates from CTRE's odometry thread; size them to hold
+    // ODOMETRY_QUEUE_CAPACITY_SECONDS worth of samples so that a loop overrun does not overflow
+    // them
+    int queueCapacity =
+        (int)
+            Math.ceil(
+                RobotConfig.getInstance().getOdometryUpdateFrequency()
+                    * ODOMETRY_QUEUE_CAPACITY_SECONDS);
     for (int i = 0; i < 4; i++) {
-      this.drivePositionQueues.add(new ArrayBlockingQueue<>(20));
-      this.steerPositionQueues.add(new ArrayBlockingQueue<>(20));
+      this.drivePositionQueues.add(new ArrayBlockingQueue<>(queueCapacity));
+      this.steerPositionQueues.add(new ArrayBlockingQueue<>(queueCapacity));
     }
-    this.continuousGyroYawQueue = new ArrayBlockingQueue<>(20);
-    this.rawHeadingQueue = new ArrayBlockingQueue<>(20);
-    this.timestampQueue = new ArrayBlockingQueue<>(20);
-    this.ctreTimestampQueue = new ArrayBlockingQueue<>(20);
+    this.continuousGyroYawQueue = new ArrayBlockingQueue<>(queueCapacity);
+    this.rawHeadingQueue = new ArrayBlockingQueue<>(queueCapacity);
+    this.timestampQueue = new ArrayBlockingQueue<>(queueCapacity);
+    this.ctreTimestampQueue = new ArrayBlockingQueue<>(queueCapacity);
 
     this.registerTelemetry(this::updateTelemetry);
 
@@ -569,27 +580,57 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     }
   }
 
+  /**
+   * Adds a sample to one of the odometry queues, evicting the oldest sample if the queue is full.
+   *
+   * <p>The queues hold absolute measurements rather than deltas, so the newest sample is the most
+   * valuable: it is the one that determines the robot's current pose, and the Drivetrain subsystem
+   * computes its wheel deltas across whatever gaps remain. Queue#offer discards the sample being
+   * added when the queue is full, which is therefore backwards.
+   *
+   * <p>The Drivetrain subsystem reads the drained arrays by a common index, so they must stay the
+   * same length. Every index-aligned queue has the same capacity and receives exactly one sample
+   * per invocation of updateTelemetry, so they all evict on the same invocation and stay aligned.
+   * Only ctreTimestampQueue is conditional, and it is drained on its own for logging.
+   *
+   * @param queue the queue to add the sample to
+   * @param sample the sample to add
+   * @return true if the oldest sample had to be evicted to make room
+   */
+  private boolean offerEvictingOldest(Queue<Double> queue, double sample) {
+    if (queue.offer(sample)) {
+      return false;
+    }
+    queue.poll();
+    queue.offer(sample);
+    return true;
+  }
+
   private void updateTelemetry(SwerveDriveState state) {
     this.odometryLock.lock();
 
     // update and log the swerve modules telemetry
     for (int i = 0; i < state.ModuleVelocities.length; i++) {
-      this.drivePositionQueues.get(i).offer(state.ModulePositions[i].distance);
-      this.steerPositionQueues.get(i).offer(state.ModuleVelocities[i].angle.getDegrees());
+      this.offerEvictingOldest(this.drivePositionQueues.get(i), state.ModulePositions[i].distance);
+      this.offerEvictingOldest(
+          this.steerPositionQueues.get(i), state.ModuleVelocities[i].angle.getDegrees());
     }
 
-    this.rawHeadingQueue.offer(state.RawHeading.getDegrees());
+    this.offerEvictingOldest(this.rawHeadingQueue, state.RawHeading.getDegrees());
 
-    this.continuousGyroYawQueue.offer(
-        this.odometryYawStatusSignal.refresh().getValue().in(Degrees));
+    this.offerEvictingOldest(
+        this.continuousGyroYawQueue, this.odometryYawStatusSignal.refresh().getValue().in(Degrees));
 
     // convert from the timebase used by getCurrentTimeSeconds to the FPGA timebase to enable
-    // replays
-    this.timestampQueue.offer(
-        Timer.getTimestamp() - (Utils.getCurrentTimeSeconds() - state.Timestamp));
+    // replays. All of the queues evict in lockstep, so count a dropped sample once, here.
+    if (this.offerEvictingOldest(
+        this.timestampQueue,
+        Timer.getTimestamp() - (Utils.getCurrentTimeSeconds() - state.Timestamp))) {
+      this.droppedOdometrySampleCount++;
+    }
 
     if (Constants.ENABLE_EXTRA_LOGGING) {
-      this.ctreTimestampQueue.offer(state.Timestamp);
+      this.offerEvictingOldest(this.ctreTimestampQueue, state.Timestamp);
     }
 
     this.odometryLock.unlock();
@@ -603,9 +644,17 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       this.moduleStatusSignals[i].updateSwerveModuleInputs(inputs.swerve[i]);
     }
 
-    inputs.drivetrain.swerveModulePositions = this.getState().ModulePositions;
-    inputs.drivetrain.swerveMeasuredVelocities = this.getState().ModuleVelocities;
-    inputs.drivetrain.swerveReferenceVelocities = this.getState().ModuleTargets;
+    // Take a copy rather than calling getState. getState returns Phoenix's cached state object,
+    // which the odometry thread overwrites in place at the odometry frequency without the lock
+    // that getState holds. Arrays taken from it change after they are logged, so the subsystem
+    // would act on values that differ from the logged inputs and replay would not reproduce what
+    // ran; a single array could also mix modules from different samples. A copy also keeps every
+    // field below from the same sample.
+    SwerveDriveState state = this.getStateCopy();
+
+    inputs.drivetrain.swerveModulePositions = state.ModulePositions;
+    inputs.drivetrain.swerveMeasuredVelocities = state.ModuleVelocities;
+    inputs.drivetrain.swerveReferenceVelocities = state.ModuleTargets;
 
     if (TUNING_MODE) {
       double averageMeasuredRotations = 0.0;
@@ -617,33 +666,10 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       // they can be compared to the reference positions; we coerce to 0.5 instead of 1.0 since the
       // swerve module may run the drive motor backward to move to a closer position.
       for (int i = 0; i < inputs.drivetrain.swerveMeasuredVelocities.length; i++) {
-        double measuredRotations =
-            inputs.drivetrain.swerveMeasuredVelocities[i].angle.getRotations();
-        double referenceRotations =
-            inputs.drivetrain.swerveReferenceVelocities[i].angle.getRotations();
-
-        // subtract the integer portion of the rotations
-        measuredRotations = measuredRotations - Math.floor(measuredRotations);
-        referenceRotations = referenceRotations - Math.floor(referenceRotations);
-
-        // if rotations is negative, add 1 to make it positive
-        if (measuredRotations < 0) {
-          measuredRotations += 1.0;
-        }
-        if (referenceRotations < 0) {
-          referenceRotations += 1.0;
-        }
-
-        // if rotations is greater than 0.5, subtract 0.5 to coerce it to the range [0, 0.5]
-        if (measuredRotations > 0.5) {
-          measuredRotations -= 0.5;
-        }
-        if (referenceRotations > 0.5) {
-          referenceRotations -= 0.5;
-        }
-
-        averageMeasuredRotations += measuredRotations;
-        averageReferenceRotations += referenceRotations;
+        averageMeasuredRotations +=
+            toHalfRotation(inputs.drivetrain.swerveMeasuredVelocities[i].angle);
+        averageReferenceRotations +=
+            toHalfRotation(inputs.drivetrain.swerveReferenceVelocities[i].angle);
         averageMeasuredSpeedMetersPerSecond +=
             Math.abs(inputs.drivetrain.swerveMeasuredVelocities[i].velocity);
         averageReferenceSpeedMetersPerSecond +=
@@ -666,12 +692,12 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
             this.targetChassisVelocities.vx,
             this.targetChassisVelocities.vy,
             this.targetChassisVelocities.omega);
-    inputs.drivetrain.measuredChassisVelocities = this.getState().Velocity;
+    inputs.drivetrain.measuredChassisVelocities = state.Velocity;
 
     inputs.drivetrain.averageDriveCurrent = this.getAverageDriveCurrent(inputs);
     // RawHeading is a Rotation2d; so, this is wrapped to [-180, 180] degrees (see yawDeg below for
     // the continuous yaw)
-    inputs.drivetrain.rawHeadingDeg = this.getState().RawHeading.getDegrees();
+    inputs.drivetrain.rawHeadingDeg = state.RawHeading.getDegrees();
 
     inputs.drivetrain.gyroConnected =
         connectedDebouncer.calculate(
@@ -703,11 +729,11 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     inputs.drivetrain.yLinearAccelG = inputs.drivetrain.yAccelG - inputs.drivetrain.yGravityG;
     inputs.drivetrain.zLinearAccelG = inputs.drivetrain.zAccelG - inputs.drivetrain.zGravityG;
 
-    inputs.drivetrain.customPose = this.getState().Pose;
+    inputs.drivetrain.customPose = state.Pose;
 
-    inputs.drivetrain.odometryPeriod = this.getState().OdometryPeriod;
-    inputs.drivetrain.successfulDAQs = this.getState().SuccessfulDaqs;
-    inputs.drivetrain.failedDAQs = this.getState().FailedDaqs;
+    inputs.drivetrain.odometryPeriod = state.OdometryPeriod;
+    inputs.drivetrain.successfulDAQs = state.SuccessfulDaqs;
+    inputs.drivetrain.failedDAQs = state.FailedDaqs;
 
     this.odometryLock.lock();
 
@@ -739,6 +765,9 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       this.drivePositionQueues.get(i).clear();
       this.steerPositionQueues.get(i).clear();
     }
+
+    // read under the lock; the counter is incremented from CTRE's odometry thread
+    inputs.drivetrain.droppedOdometrySamples = this.droppedOdometrySampleCount;
 
     this.odometryLock.unlock();
 
@@ -1034,6 +1063,20 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       totalCurrent += Math.abs(swerveInputs.driveSupplyCurrent);
     }
     return totalCurrent / inputs.swerve.length;
+  }
+
+  /**
+   * Returns the specified module angle in rotations, coerced to [0, 0.5]. Angles half a rotation
+   * apart are treated as equal since the module may run the drive motor backward instead of turning
+   * to the opposite angle. Rotation2d.getRotations returns [-0.5, 0.5]; so, only negative values
+   * need to be shifted.
+   *
+   * @param angle the module angle
+   * @return the module angle in rotations, in the range [0, 0.5]
+   */
+  private static double toHalfRotation(Rotation2d angle) {
+    double rotations = angle.getRotations();
+    return rotations < 0.0 ? rotations + 0.5 : rotations;
   }
 
   private static ClosedLoopOutputType getSteerClosedLoopOutputType() {

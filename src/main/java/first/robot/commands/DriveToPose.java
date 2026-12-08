@@ -11,7 +11,6 @@ import org.wpilib.command2.Command;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -145,8 +144,7 @@ public class DriveToPose extends Command {
         new Transform2d(
             targetPose.getX() - currentPose.getX(),
             targetPose.getY() - currentPose.getY(),
-            Rotation2d.fromRadians(
-                targetPose.getRotation().getRadians() - currentPose.getRotation().getRadians()));
+            targetPose.getRotation().minus(currentPose.getRotation()));
 
     // transform the current pose into the frame of the target pose
     this.poseDifferenceInTargetFrame = new Transform2d(targetPose, currentPose);
