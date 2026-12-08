@@ -557,9 +557,17 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       this.moduleStatusSignals[i].updateSwerveModuleInputs(inputs.swerve[i]);
     }
 
-    inputs.drivetrain.swerveModulePositions = this.getState().ModulePositions;
-    inputs.drivetrain.swerveMeasuredStates = this.getState().ModuleStates;
-    inputs.drivetrain.swerveReferenceStates = this.getState().ModuleTargets;
+    // Take a copy rather than calling getState. getState returns Phoenix's cached state object,
+    // which the odometry thread overwrites in place at the odometry frequency without the lock
+    // that getState holds. Arrays taken from it change after they are logged, so the subsystem
+    // would act on values that differ from the logged inputs and replay would not reproduce what
+    // ran; a single array could also mix modules from different samples. A copy also keeps every
+    // field below from the same sample.
+    SwerveDriveState state = this.getStateCopy();
+
+    inputs.drivetrain.swerveModulePositions = state.ModulePositions;
+    inputs.drivetrain.swerveMeasuredStates = state.ModuleStates;
+    inputs.drivetrain.swerveReferenceStates = state.ModuleTargets;
 
     if (TUNING_MODE) {
       double averageMeasuredRotations = 0.0;
@@ -618,10 +626,10 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
             this.targetChassisSpeeds.vxMetersPerSecond,
             this.targetChassisSpeeds.vyMetersPerSecond,
             this.targetChassisSpeeds.omegaRadiansPerSecond);
-    inputs.drivetrain.measuredChassisSpeeds = this.getState().Speeds;
+    inputs.drivetrain.measuredChassisSpeeds = state.Speeds;
 
     inputs.drivetrain.averageDriveCurrent = this.getAverageDriveCurrent(inputs);
-    inputs.drivetrain.rawHeadingDeg = this.getState().RawHeading.getDegrees();
+    inputs.drivetrain.rawHeadingDeg = state.RawHeading.getDegrees();
 
     inputs.drivetrain.gyroConnected =
         connectedDebouncer.calculate(
@@ -630,11 +638,11 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     inputs.drivetrain.pitchDeg = this.pitchStatusSignal.getValue().in(Degrees);
     inputs.drivetrain.rollDeg = this.rollStatusSignal.getValue().in(Degrees);
 
-    inputs.drivetrain.customPose = this.getState().Pose;
+    inputs.drivetrain.customPose = state.Pose;
 
-    inputs.drivetrain.odometryPeriod = this.getState().OdometryPeriod;
-    inputs.drivetrain.successfulDAQs = this.getState().SuccessfulDaqs;
-    inputs.drivetrain.failedDAQs = this.getState().FailedDaqs;
+    inputs.drivetrain.odometryPeriod = state.OdometryPeriod;
+    inputs.drivetrain.successfulDAQs = state.SuccessfulDaqs;
+    inputs.drivetrain.failedDAQs = state.FailedDaqs;
 
     this.odometryLock.lock();
 

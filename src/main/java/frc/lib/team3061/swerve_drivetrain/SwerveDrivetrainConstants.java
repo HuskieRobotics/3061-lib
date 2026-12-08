@@ -21,11 +21,12 @@ public class SwerveDrivetrainConstants {
    * Skid ratio at or above which the modules are considered to be slipping and their distances are
    * corrected before being integrated. Correcting when nothing is slipping is not free: the
    * correction keeps the smallest of four noisy translations, which biases the distance low, so
-   * this must stay above 1.0. Against a log of the robot being driven into the hub, 2.0 and 3.0
-   * both catch over 90% of the iterations in which the robot was pinned; distinguishing between
-   * them requires a log of ordinary driving.
+   * this must stay above 1.0. Chosen from two logs: while the robot was pinned against the hub,
+   * odometry drifted 0.052 m/s at 2.0, 0.054 m/s at 3.0 and 0.064 m/s at 4.0; during ordinary
+   * driving, where uncorrected odometry matched vision, the correction shortened the distance
+   * traveled by 1.8% at 2.0, 0.8% at 3.0 and 0.6% at 4.0.
    */
-  public static final double SKID_RATIO_THRESHOLD = 2.0;
+  public static final double SKID_RATIO_THRESHOLD = 3.0;
 
   /**
    * Translational speed, in meters per second, that the fastest module must exceed before the skid
