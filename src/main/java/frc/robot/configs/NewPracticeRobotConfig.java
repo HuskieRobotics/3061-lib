@@ -134,30 +134,31 @@ public class NewPracticeRobotConfig extends RobotConfig {
 
   @Override
   public CameraConfig[] getCameraConfigs() {
-    return new CameraConfig[] {
-      CameraConfig.builder()
-          .robotToCameraTransform(ROBOT_TO_BR_CAMERA)
-          .id(BR_CAMERA_NAME)
-          .location("BR")
-          .width(1920)
-          .height(1200)
-          .exposure(MONO_EXPOSURE)
-          .gain(MONO_GAIN)
-          .denoise(MONO_DENOISE)
-          .stdDevFactor(1.0)
-          .build(),
-      CameraConfig.builder()
-          .robotToCameraTransform(ROBOT_TO_BL_CAMERA)
-          .id(BL_CAMERA_NAME)
-          .location("BL")
-          .width(1920)
-          .height(1200)
-          .exposure(MONO_EXPOSURE)
-          .gain(MONO_GAIN)
-          .denoise(MONO_DENOISE)
-          .stdDevFactor(1.0)
-          .build(),
-    };
+    return new CameraConfig[] {};
+    // return new CameraConfig[] {
+    //   CameraConfig.builder()[]\
+    //       .robotToCameraTransform(ROBOT_TO_BR_CAMERA)
+    //       .id(BR_CAMERA_NAME)
+    //       .location("BR")
+    //       .width(1920)
+    //       .height(1200)
+    //       .exposure(MONO_EXPOSURE)
+    //       .gain(MONO_GAIN)
+    //       .denoise(MONO_DENOISE)
+    //       .stdDevFactor(1.0)
+    //       .build(),
+    //   CameraConfig.builder()
+    //       .robotToCameraTransform(ROBOT_TO_BL_CAMERA)
+    //       .id(BL_CAMERA_NAME)
+    //       .location("BL")
+    //       .width(1920)
+    //       .height(1200)
+    //       .exposure(MONO_EXPOSURE)
+    //       .gain(MONO_GAIN)
+    //       .denoise(MONO_DENOISE)
+    //       .stdDevFactor(1.0)
+    //       .build(),
+    // };
   }
 
   @Override
