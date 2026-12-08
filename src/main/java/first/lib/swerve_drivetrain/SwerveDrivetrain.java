@@ -149,6 +149,49 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private final SwerveRobotOdometry odometry;
   private int constrainPoseToFieldCount = 0;
 
+  /*
+   * State for validating odometry samples. When a CAN bus drops out, Phoenix continues to invoke
+   * the telemetry callback with a valid timestamp but with every signal at its default value of
+   * zero. Integrating those zeros produces an enormous, bogus twist. Refer to isOdometrySampleValid.
+   */
+  private int previousSuccessfulDAQs = -1;
+  private double lastAcceptedOdometryTimestamp = -1.0;
+  // the gyro's continuous yaw at the last accepted sample; refer to getOdometryYawDeltaDeg
+  private double lastAcceptedOdometryContinuousYawDeg = 0.0;
+  // the gyro's heading at the last accepted sample, as given to the pose estimator
+  private Rotation2d lastAcceptedOdometryYaw = new Rotation2d();
+  private int rejectedOdometrySampleCount = 0;
+  private int skidCorrectedSampleCount = 0;
+
+  /*
+   * The module positions most recently given to the pose estimator. While the robot is skidding
+   * these diverge from the raw measurements in modulePositions, so the estimator's baseline has to
+   * be tracked separately. Refer to removeSkid.
+   */
+  private SwerveModulePosition[] integratedModulePositions =
+      new SwerveModulePosition[] {
+        new SwerveModulePosition(),
+        new SwerveModulePosition(),
+        new SwerveModulePosition(),
+        new SwerveModulePosition()
+      };
+
+  // the location of each module relative to the center of the robot, for calculating the component
+  // of each module's motion that is due to the robot rotating; refer to getRotationalComponents
+  private final Translation2d[] moduleLocations =
+      RobotConfig.getInstance().getSwerveModulePositions();
+
+  private final Alert odometryUnhealthyAlert =
+      new Alert(
+          "odometryUnhealthy",
+          "Rejecting odometry samples; check the CAN bus and the gyro connection.",
+          Alert.Level.HIGH);
+  private final Alert poseFarOutsideFieldAlert =
+      new Alert(
+          "poseFarOutsideField",
+          "Estimated pose is far outside of the field; relying on vision to recover.",
+          Alert.Level.MEDIUM);
+
   private Pose2d customPose = new Pose2d();
 
   private double[] initialDistance = {0.0, 0.0, 0.0, 0.0};
@@ -361,9 +404,10 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     Pose2d pose = this.getPose();
     Pose2d zeroedPose = new Pose2d(pose.getX(), pose.getY(), new Rotation2d());
 
+    // the pose estimator's baseline is the integrated module positions; refer to resetPose
     this.odometry.resetPose(
         Rotation2d.fromRadians(Units.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
-        this.modulePositions,
+        this.integratedModulePositions,
         zeroedPose);
   }
 
@@ -432,8 +476,14 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * @param pose the specified pose to which is set the odometry
    */
   public void resetPose(Pose2d pose) {
+    // Reset the pose estimator with the integrated module positions rather than the raw ones. The
+    // estimator computes each module's delta relative to the positions it was last given, and every
+    // odometry update gives it the integrated positions, which diverge from the raw ones while the
+    // robot skids (and whenever a module drives backwards; refer to integrateOdometrySample).
     this.odometry.resetPose(
-        Rotation2d.fromDegrees(this.inputs.drivetrain.rawHeadingDeg), this.modulePositions, pose);
+        Rotation2d.fromDegrees(this.inputs.drivetrain.rawHeadingDeg),
+        this.integratedModulePositions,
+        pose);
   }
 
   /**
@@ -647,19 +697,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     Logger.processInputs(SUBSYSTEM_NAME + "/BR", this.inputs.swerve[3]);
 
     // update odometry
-    for (int i = 0; i < inputs.drivetrain.odometryTimestamps.length; i++) {
-      for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
-        this.modulePositions[moduleIndex].distance =
-            inputs.swerve[moduleIndex].odometryDrivePositionsMeters[i];
-        this.modulePositions[moduleIndex].angle =
-            inputs.swerve[moduleIndex].odometryTurnPositions[i];
-      }
-
-      this.odometry.updateWithTime(
-          inputs.drivetrain.odometryTimestamps[i],
-          inputs.drivetrain.odometryYawPositions[i],
-          modulePositions);
-    }
+    this.updateOdometry();
 
     // give chassis speeds to odometry for public access throughout the robot
     this.odometry.updateChassisVelocities(this.getRobotRelativeVelocities());
@@ -671,22 +709,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     Logger.recordOutput(SUBSYSTEM_NAME + "/CustomPose", this.customPose);
 
     // check for position outside the field due to slipping
-    if (pose.getX() < 0) {
-      this.resetPose(new Pose2d(0, pose.getY(), pose.getRotation()));
-      this.constrainPoseToFieldCount++;
-    } else if (pose.getX() > FieldConstants.fieldLength) {
-      this.resetPose(new Pose2d(FieldConstants.fieldLength, pose.getY(), pose.getRotation()));
-      this.constrainPoseToFieldCount++;
-    }
-    if (pose.getY() < 0) {
-      this.resetPose(new Pose2d(pose.getX(), 0, pose.getRotation()));
-      this.constrainPoseToFieldCount++;
-    } else if (pose.getY() > FieldConstants.fieldWidth) {
-      this.resetPose(new Pose2d(pose.getX(), FieldConstants.fieldWidth, pose.getRotation()));
-      this.constrainPoseToFieldCount++;
-    }
-    Logger.recordOutput(
-        SUBSYSTEM_NAME + "/ConstrainPoseToFieldCount", this.constrainPoseToFieldCount);
+    this.constrainPoseToField(pose);
 
     Logger.recordOutput(SUBSYSTEM_NAME + "/FieldRelative", this.getFieldRelative());
 
@@ -751,6 +774,406 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     // Record cycle time
     LoggedTracer.record("Drivetrain");
+  }
+
+  /**
+   * Replays the odometry samples that were captured by the hardware-specific layer since the last
+   * iteration into the pose estimator. Samples that can't be trusted are rejected instead of being
+   * integrated, and the wheel distances are corrected while the robot is skidding.
+   *
+   * <p>When a CAN bus drops out (as happened when the 2026 robot's CANivore browned out and
+   * re-enumerated on USB), Phoenix continues to publish a SwerveDriveState with a valid timestamp
+   * but with every signal at its default value of zero. Integrating a sample in which all four
+   * wheel distances and the gyro's yaw simultaneously jump to zero yields a twist of tens of
+   * meters, which teleports the estimated pose off of the field.
+   */
+  private void updateOdometry() {
+    // The queues in the hardware-specific layer are drained together, so these arrays are expected
+    // to be the same length. Bail out rather than risk an exception if that ever changes. The
+    // continuous yaw isn't included because older logs don't have it; refer to
+    // getOdometryYawDeltaDeg.
+    int sampleCount =
+        Math.min(
+            inputs.drivetrain.odometryTimestamps.length,
+            inputs.drivetrain.odometryYawPositions.length);
+    for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
+      sampleCount =
+          Math.min(
+              sampleCount,
+              Math.min(
+                  inputs.swerve[moduleIndex].odometryDrivePositionsMeters.length,
+                  inputs.swerve[moduleIndex].odometryTurnPositions.length));
+    }
+
+    // The gyro and data acquisition counters describe the state of the bus at the end of this
+    // iteration, whereas the queued samples span the entire iteration. Samples that were captured
+    // before the bus failed are still valid, so these signals only raise an alert for the driver;
+    // they must not gate the samples themselves. Each sample is validated individually instead.
+    boolean daqAdvanced = inputs.drivetrain.successfulDAQs != this.previousSuccessfulDAQs;
+    this.previousSuccessfulDAQs = inputs.drivetrain.successfulDAQs;
+    this.odometryUnhealthyAlert.set(
+        !inputs.drivetrain.gyroConnected || (sampleCount > 0 && !daqAdvanced));
+
+    // The skid ratio is derived from inputs.drivetrain.swerveMeasuredVelocities, which is a single
+    // snapshot of the module velocities taken once per iteration, so it is the same for every
+    // sample drained below.
+    boolean skidding =
+        this.computeSkidRatio(this.computeGyroAngularVelocity(sampleCount)) >= SKID_RATIO_THRESHOLD;
+
+    for (int i = 0; i < sampleCount; i++) {
+      if (!isOdometrySampleValid(i)) {
+        // Do not commit this sample to modulePositions. The displacement of each module is computed
+        // relative to the last accepted sample, so skipping a sample makes the next accepted
+        // sample's displacement span the gap. No distance is lost; it is only deferred.
+        this.rejectedOdometrySampleCount++;
+        continue;
+      }
+
+      this.integrateOdometrySample(i, skidding);
+    }
+
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/SkidCorrectedSampleCount", this.skidCorrectedSampleCount);
+
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/RejectedOdometrySampleCount", this.rejectedOdometrySampleCount);
+  }
+
+  /**
+   * Returns the change in the gyro's yaw from the last accepted odometry sample to the specified
+   * sample.
+   *
+   * <p>This uses the gyro's continuous yaw rather than the headings in odometryYawPositions.
+   * Rotation2d wraps its angle to [-180, 180] degrees, and so does the difference between two of
+   * them. A wrapped difference hides a jump of a whole number of turns: a gyro that drops off the
+   * bus reports a yaw of zero, and in the log that motivated isOdometrySampleValid the robot's yaw
+   * was 720.21 degrees, whose wrapped difference from zero is 0.21 degrees and would have been
+   * accepted at any threshold. A wrapped difference also aliases any interval in which the robot
+   * turned more than half a revolution, such as one that spans a run of rejected samples.
+   *
+   * <p>Logs recorded before the continuous yaw was added to the odometry samples don't include it.
+   * When replaying one of those, this falls back to the wrapped difference between the headings,
+   * which still detects a jump unless the robot is near a whole number of turns.
+   *
+   * @param sampleIndex the index of the sample
+   * @return the change in the gyro's yaw, in degrees, since the last accepted sample
+   */
+  private double getOdometryYawDeltaDeg(int sampleIndex) {
+    if (sampleIndex < inputs.drivetrain.odometryContinuousYawDeg.length) {
+      return inputs.drivetrain.odometryContinuousYawDeg[sampleIndex]
+          - this.lastAcceptedOdometryContinuousYawDeg;
+    }
+    Rotation2d yaw = inputs.drivetrain.odometryYawPositions[sampleIndex];
+    return yaw.minus(this.lastAcceptedOdometryYaw).getDegrees();
+  }
+
+  /**
+   * Returns the robot's angular velocity, as measured by the gyro, over the interval from the last
+   * accepted odometry sample to the newest sample drained in this iteration.
+   *
+   * <p>This is derived from the queued yaw samples rather than from a separate angular velocity
+   * signal so that it shares a timebase with the odometry samples it is used to correct.
+   *
+   * @param sampleCount the number of odometry samples drained in this iteration
+   * @return the angular velocity in radians per second, or 0.0 if there is no interval to measure
+   */
+  private double computeGyroAngularVelocity(int sampleCount) {
+    if (sampleCount == 0 || this.lastAcceptedOdometryTimestamp < 0.0) {
+      return 0.0;
+    }
+
+    double elapsedTime =
+        inputs.drivetrain.odometryTimestamps[sampleCount - 1] - this.lastAcceptedOdometryTimestamp;
+    if (elapsedTime <= 0.0) {
+      return 0.0;
+    }
+
+    return Units.degreesToRadians(this.getOdometryYawDeltaDeg(sampleCount - 1)) / elapsedTime;
+  }
+
+  /**
+   * Returns the ratio between the translational speed of the fastest module and that of the
+   * slowest, after the rotational component of each module's velocity has been removed. A robot
+   * that is tracking cleanly has all four modules translating at the same speed, giving a ratio of
+   * 1.0; a wheel that is slipping spins faster than the rest and drives the ratio up. Refer to
+   * https://www.pramit.gg/post/is-my-robot-skidding for details.
+   *
+   * <p>The rotational component is derived from the gyro rather than from the modules. A robot
+   * pinned against a field element typically breaks traction on one side while the other side
+   * grips, and inverse kinematics attributes that left-to-right difference to rotation. Removing
+   * that phantom rotation evens out the translational speeds and hides the skid. In a log of the
+   * robot being driven into the hub, the right modules spun at 3 m/s while the left modules and the
+   * gyro were nearly still, yet the module-derived rotation held the ratio near 2.2.
+   *
+   * @param omegaRadiansPerSecond the robot's angular velocity as measured by the gyro
+   * @return the skid ratio, or 1.0 if the robot is not translating enough to compute one
+   */
+  private double computeSkidRatio(double omegaRadiansPerSecond) {
+    Translation2d[] rotational = this.getRotationalComponents(omegaRadiansPerSecond);
+
+    double maxTranslation = 0.0;
+    double minTranslation = Double.POSITIVE_INFINITY;
+    for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
+      Translation2d measured =
+          new Translation2d(
+              inputs.drivetrain.swerveMeasuredVelocities[moduleIndex].velocity,
+              inputs.drivetrain.swerveMeasuredVelocities[moduleIndex].angle);
+      double translation = measured.minus(rotational[moduleIndex]).getNorm();
+      maxTranslation = Math.max(translation, maxTranslation);
+      minTranslation = Math.min(translation, minTranslation);
+    }
+
+    if (ENABLE_EXTRA_LOGGING) {
+      Logger.recordOutput(SUBSYSTEM_NAME + "/maxTranslation", maxTranslation);
+      Logger.recordOutput(SUBSYSTEM_NAME + "/minTranslation", minTranslation);
+    }
+
+    double skidRatio = 1.0;
+    // Only calculate the skid ratio if the robot is translating fast enough for it to mean
+    // something; near a standstill, sensor noise alone produces ratios in the hundreds. The slowest
+    // module's speed is floored rather than required to be nonzero, because a module that is not
+    // moving at all while another is moving -- one gripping while the rest spin -- is the strongest
+    // indication of skid there is.
+    if (maxTranslation > SKID_RATIO_MIN_TRANSLATION_MPS) {
+      skidRatio = maxTranslation / Math.max(minTranslation, 1e-4);
+    }
+    Logger.recordOutput(SUBSYSTEM_NAME + "/skidRatio", skidRatio);
+
+    return skidRatio;
+  }
+
+  /**
+   * Returns the component of each module's motion that is due only to the robot rotating about its
+   * center: the module's location rotated 90 degrees counterclockwise and scaled by the rotation.
+   * This is the rotational term of the swerve inverse kinematics, and, because it is linear, it
+   * works for displacements as well as velocities: given an angular velocity in radians per second,
+   * it returns each module's rotational velocity in meters per second; given a change in heading in
+   * radians, each module's rotational displacement in meters.
+   *
+   * <p>This is computed directly rather than with SwerveDriveKinematics, which RobotConfig
+   * constructs anew each time it is requested and which would return each component as a speed and
+   * a Rotation2d only for it to be converted back to a vector.
+   *
+   * @param rotation the angular velocity, in radians per second, or the change in heading, in
+   *     radians
+   * @return the rotational component of each module's velocity or displacement
+   */
+  private Translation2d[] getRotationalComponents(double rotation) {
+    Translation2d[] rotational = new Translation2d[this.moduleLocations.length];
+    for (int moduleIndex = 0; moduleIndex < this.moduleLocations.length; moduleIndex++) {
+      rotational[moduleIndex] =
+          new Translation2d(
+              -rotation * this.moduleLocations[moduleIndex].getY(),
+              rotation * this.moduleLocations[moduleIndex].getX());
+    }
+    return rotational;
+  }
+
+  /**
+   * Integrates one validated odometry sample into the pose estimator and advances the baselines
+   * that subsequent samples are measured against.
+   *
+   * @param sampleIndex the index of the sample to integrate
+   * @param skidding true if the modules are slipping and the wheel distances should be corrected
+   *     before they are integrated
+   */
+  private void integrateOdometrySample(int sampleIndex, boolean skidding) {
+    boolean firstSample = this.lastAcceptedOdometryTimestamp < 0.0;
+
+    if (firstSample) {
+      // There is no previous sample to take a displacement against, so seed both baselines.
+      for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
+        this.integratedModulePositions[moduleIndex].distance =
+            inputs.swerve[moduleIndex].odometryDrivePositionsMeters[sampleIndex];
+        this.integratedModulePositions[moduleIndex].angle =
+            inputs.swerve[moduleIndex].odometryTurnPositions[sampleIndex];
+      }
+    } else {
+      // The displacement of each module since the last accepted sample, as a vector in the robot
+      // frame: how far the wheel rolled, in the direction the wheel was pointing.
+      Translation2d[] displacements = new Translation2d[this.modulePositions.length];
+      for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
+        displacements[moduleIndex] =
+            new Translation2d(
+                inputs.swerve[moduleIndex].odometryDrivePositionsMeters[sampleIndex]
+                    - this.modulePositions[moduleIndex].distance,
+                inputs.swerve[moduleIndex].odometryTurnPositions[sampleIndex]);
+      }
+
+      if (skidding) {
+        displacements =
+            this.removeSkid(
+                displacements, Units.degreesToRadians(this.getOdometryYawDeltaDeg(sampleIndex)));
+        this.skidCorrectedSampleCount++;
+      }
+
+      // SwerveDriveKinematics.toTwist2d takes each module's delta as the scalar difference in
+      // distance directed along the *end* angle, so storing the magnitude and the direction of the
+      // desired displacement makes the estimator integrate exactly that vector. This turns
+      // distance into an unsigned path length rather than a signed odometer, which is immaterial
+      // because only the difference between consecutive samples is ever read. A module that didn't
+      // move has no direction, so it keeps its previous angle.
+      for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
+        this.integratedModulePositions[moduleIndex].distance +=
+            displacements[moduleIndex].getNorm();
+        this.integratedModulePositions[moduleIndex].angle =
+            displacements[moduleIndex]
+                .getAngle()
+                .orElse(this.integratedModulePositions[moduleIndex].angle);
+      }
+    }
+
+    for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
+      this.modulePositions[moduleIndex].distance =
+          inputs.swerve[moduleIndex].odometryDrivePositionsMeters[sampleIndex];
+      this.modulePositions[moduleIndex].angle =
+          inputs.swerve[moduleIndex].odometryTurnPositions[sampleIndex];
+    }
+
+    this.lastAcceptedOdometryTimestamp = inputs.drivetrain.odometryTimestamps[sampleIndex];
+    this.lastAcceptedOdometryYaw = inputs.drivetrain.odometryYawPositions[sampleIndex];
+    if (sampleIndex < inputs.drivetrain.odometryContinuousYawDeg.length) {
+      this.lastAcceptedOdometryContinuousYawDeg =
+          inputs.drivetrain.odometryContinuousYawDeg[sampleIndex];
+    }
+
+    this.odometry.updateWithTime(
+        inputs.drivetrain.odometryTimestamps[sampleIndex],
+        inputs.drivetrain.odometryYawPositions[sampleIndex],
+        this.integratedModulePositions);
+  }
+
+  /**
+   * Replaces the measured module displacements with the displacements the modules would have had if
+   * none of them were slipping.
+   *
+   * <p>Each module's displacement is the sum of a rotational component, which is fixed by the
+   * change in heading and the module's location, and a translational component, which is common to
+   * all four modules when the robot is tracking cleanly. A slipping wheel rolls farther than it
+   * carries the chassis, so it inflates its own translational component; the smallest of the four
+   * is the one least contaminated by slip. Attributing that one to every module discards the
+   * slipped distance instead of integrating it.
+   *
+   * <p>Skipping the update entirely would not discard anything: the pose estimator's baseline only
+   * advances when it is given a sample, so the next accepted sample's delta would span the skid and
+   * reintroduce every slipped meter.
+   *
+   * <p>This recovers the true chassis displacement exactly as long as at least one wheel is not
+   * slipping, and is a no-op when none of them are. It has two limitations. If all four wheels slip
+   * together there is no clean reference and the correction can only partially help. And because it
+   * assumes a bad wheel reports too much distance, a wheel that reports too little -- one that is
+   * dragging, or whose encoder is miscalibrated -- becomes the reference and its deficit is spread
+   * to the other three, which is worse than not correcting at all.
+   *
+   * <p>An alternative this method does not take is to use the second smallest translation as the
+   * reference rather than the smallest. That would fix the under-reporting wheel, but it gives up
+   * the case of three wheels slipping at once, which the smallest recovers exactly and the second
+   * smallest degrades to worse than no correction.
+   *
+   * @param displacements the measured displacement of each module since the last accepted sample
+   * @param dthetaRadians the change in the robot's heading over the same interval
+   * @return the corrected displacement of each module
+   */
+  private Translation2d[] removeSkid(Translation2d[] displacements, double dthetaRadians) {
+    Translation2d[] rotational = this.getRotationalComponents(dthetaRadians);
+
+    Translation2d smallestTranslation = null;
+    for (int moduleIndex = 0; moduleIndex < displacements.length; moduleIndex++) {
+      Translation2d translational = displacements[moduleIndex].minus(rotational[moduleIndex]);
+      if (smallestTranslation == null || translational.getNorm() < smallestTranslation.getNorm()) {
+        smallestTranslation = translational;
+      }
+    }
+
+    Translation2d[] corrected = new Translation2d[displacements.length];
+    for (int moduleIndex = 0; moduleIndex < displacements.length; moduleIndex++) {
+      corrected[moduleIndex] = smallestTranslation.plus(rotational[moduleIndex]);
+    }
+    return corrected;
+  }
+
+  /**
+   * Returns true if the specified odometry sample is physically plausible given the last accepted
+   * sample. A sample is rejected if any wheel or the gyro moved farther than the robot could have
+   * moved in the elapsed time.
+   *
+   * @param sampleIndex the index of the sample to validate
+   * @return true if the sample can be trusted
+   */
+  private boolean isOdometrySampleValid(int sampleIndex) {
+    double timestamp = inputs.drivetrain.odometryTimestamps[sampleIndex];
+
+    // Always accept the first sample; there is nothing to compare it against.
+    if (this.lastAcceptedOdometryTimestamp < 0.0) {
+      return true;
+    }
+
+    // A timestamp that does not advance falls back to the minimum tolerance rather than rejecting
+    // the sample outright, so that a stalled timestamp cannot reject every subsequent sample.
+    double elapsedTime = Math.max(0.0, timestamp - this.lastAcceptedOdometryTimestamp);
+
+    double maxWheelDelta =
+        Math.max(
+            ODOMETRY_MIN_WHEEL_DELTA_METERS,
+            RobotConfig.getInstance().getRobotMaxVelocityMPS()
+                * ODOMETRY_MAX_DELTA_SCALAR
+                * elapsedTime);
+
+    for (int moduleIndex = 0; moduleIndex < this.modulePositions.length; moduleIndex++) {
+      double wheelDelta =
+          Math.abs(
+              inputs.swerve[moduleIndex].odometryDrivePositionsMeters[sampleIndex]
+                  - this.modulePositions[moduleIndex].distance);
+      if (wheelDelta > maxWheelDelta) {
+        return false;
+      }
+    }
+
+    double maxYawDelta =
+        Math.max(
+            ODOMETRY_MIN_YAW_DELTA_DEG,
+            Units.radiansToDegrees(RobotConfig.getInstance().getRobotMaxAngularVelocityRPS())
+                * ODOMETRY_MAX_DELTA_SCALAR
+                * elapsedTime);
+
+    // the continuous yaw detects a gyro dropout at any heading; refer to getOdometryYawDeltaDeg
+    double yawDelta = Math.abs(this.getOdometryYawDeltaDeg(sampleIndex));
+
+    return yawDelta <= maxYawDelta;
+  }
+
+  /**
+   * Constrains the estimated pose to the field if it has drifted slightly off of it due to wheel
+   * slip.
+   *
+   * <p>Only small excursions are corrected. A pose that is far off of the field is the result of
+   * corrupt odometry rather than slip, and clamping it would pin the robot to a field corner and
+   * discard an estimate that vision can still recover. Resetting the pose also clears the pose
+   * estimator's buffered odometry samples and accumulated vision corrections, so the deadband keeps
+   * this from resetting the pose on every iteration while the robot is pressed against a wall.
+   *
+   * @param pose the current estimated pose
+   */
+  private void constrainPoseToField(Pose2d pose) {
+    double constrainedX = Math.clamp(pose.getX(), 0.0, FieldConstants.fieldLength);
+    double constrainedY = Math.clamp(pose.getY(), 0.0, FieldConstants.fieldWidth);
+
+    double errorX = Math.abs(pose.getX() - constrainedX);
+    double errorY = Math.abs(pose.getY() - constrainedY);
+    double error = Math.max(errorX, errorY);
+
+    boolean farOutsideField = error > CONSTRAIN_POSE_TO_FIELD_MAX_ERROR_METERS;
+    this.poseFarOutsideFieldAlert.set(farOutsideField);
+
+    if (error > CONSTRAIN_POSE_TO_FIELD_DEADBAND_METERS && !farOutsideField) {
+      // Correct both axes with a single reset so that neither axis is computed from a stale pose.
+      this.resetPose(new Pose2d(constrainedX, constrainedY, pose.getRotation()));
+      this.constrainPoseToFieldCount++;
+    }
+
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/ConstrainPoseToFieldCount", this.constrainPoseToFieldCount);
+    Logger.recordOutput(SUBSYSTEM_NAME + "/PoseOutsideFieldMeters", error);
   }
 
   /**
