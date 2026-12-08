@@ -491,7 +491,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
         driveFacingAngleThetaKp.get(),
         driveFacingAngleThetaKi.get(),
         driveFacingAngleThetaKd.get());
-    this.driveFacingAngleRequest.HeadingController.enableContinuousInput(0, Math.PI * 2);
+    this.driveFacingAngleRequest.HeadingController.enableContinuousInput(-Math.PI, Math.PI);
 
     // always define 0° (towards the red alliance) as "forward"; the Drivetrain subsystem handles
     //  the definition of forward based on the current alliance
@@ -666,33 +666,10 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       // they can be compared to the reference positions; we coerce to 0.5 instead of 1.0 since the
       // swerve module may run the drive motor backward to move to a closer position.
       for (int i = 0; i < inputs.drivetrain.swerveMeasuredVelocities.length; i++) {
-        double measuredRotations =
-            inputs.drivetrain.swerveMeasuredVelocities[i].angle.getRotations();
-        double referenceRotations =
-            inputs.drivetrain.swerveReferenceVelocities[i].angle.getRotations();
-
-        // subtract the integer portion of the rotations
-        measuredRotations = measuredRotations - Math.floor(measuredRotations);
-        referenceRotations = referenceRotations - Math.floor(referenceRotations);
-
-        // if rotations is negative, add 1 to make it positive
-        if (measuredRotations < 0) {
-          measuredRotations += 1.0;
-        }
-        if (referenceRotations < 0) {
-          referenceRotations += 1.0;
-        }
-
-        // if rotations is greater than 0.5, subtract 0.5 to coerce it to the range [0, 0.5]
-        if (measuredRotations > 0.5) {
-          measuredRotations -= 0.5;
-        }
-        if (referenceRotations > 0.5) {
-          referenceRotations -= 0.5;
-        }
-
-        averageMeasuredRotations += measuredRotations;
-        averageReferenceRotations += referenceRotations;
+        averageMeasuredRotations +=
+            toHalfRotation(inputs.drivetrain.swerveMeasuredVelocities[i].angle);
+        averageReferenceRotations +=
+            toHalfRotation(inputs.drivetrain.swerveReferenceVelocities[i].angle);
         averageMeasuredSpeedMetersPerSecond +=
             Math.abs(inputs.drivetrain.swerveMeasuredVelocities[i].velocity);
         averageReferenceSpeedMetersPerSecond +=
@@ -1086,6 +1063,20 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       totalCurrent += Math.abs(swerveInputs.driveSupplyCurrent);
     }
     return totalCurrent / inputs.swerve.length;
+  }
+
+  /**
+   * Returns the specified module angle in rotations, coerced to [0, 0.5]. Angles half a rotation
+   * apart are treated as equal since the module may run the drive motor backward instead of turning
+   * to the opposite angle. Rotation2d.getRotations returns [-0.5, 0.5]; so, only negative values
+   * need to be shifted.
+   *
+   * @param angle the module angle
+   * @return the module angle in rotations, in the range [0, 0.5]
+   */
+  private static double toHalfRotation(Rotation2d angle) {
+    double rotations = angle.getRotations();
+    return rotations < 0.0 ? rotations + 0.5 : rotations;
   }
 
   private static ClosedLoopOutputType getSteerClosedLoopOutputType() {
