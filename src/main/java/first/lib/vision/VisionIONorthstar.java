@@ -30,6 +30,10 @@ import org.wpilib.system.Timer;
 import org.wpilib.util.WPIUtilJNI;
 
 public class VisionIONorthstar implements VisionIO {
+  // the number of frames that are kept between reads; if more frames than this are published
+  // between reads, the oldest are lost
+  protected static final int FRAME_QUEUE_SIZE = 5;
+
   private final String deviceId;
   private final DoubleArraySubscriber observationSubscriber;
   private final DoubleArraySubscriber objDetectObservationSubscriber;
@@ -94,7 +98,7 @@ public class VisionIONorthstar implements VisionIO {
                 new double[] {},
                 PubSubOption.KEEP_DUPLICATES,
                 PubSubOption.SEND_ALL,
-                PubSubOption.pollStorage(5),
+                PubSubOption.pollStorage(FRAME_QUEUE_SIZE),
                 PubSubOption.periodic(0.01));
     objDetectObservationSubscriber =
         outputTable
@@ -103,7 +107,7 @@ public class VisionIONorthstar implements VisionIO {
                 new double[] {},
                 PubSubOption.KEEP_DUPLICATES,
                 PubSubOption.SEND_ALL,
-                PubSubOption.pollStorage(5),
+                PubSubOption.pollStorage(FRAME_QUEUE_SIZE),
                 PubSubOption.periodic(0.01));
     fpsAprilTagsSubscriber = outputTable.getIntegerTopic("fps_apriltags").subscribe(0);
     fpsObjDetectSubscriber = outputTable.getIntegerTopic("fps_objdetect").subscribe(0);
@@ -127,13 +131,7 @@ public class VisionIONorthstar implements VisionIO {
     observations.clear();
 
     // Update NT connection status
-    inputs.connected = false;
-    for (var client : NetworkTableInstance.getDefault().getConnections()) {
-      if (client.remoteId.startsWith(this.deviceId)) {
-        inputs.connected = true;
-        break;
-      }
-    }
+    inputs.connected = isConnected();
 
     // Publish timestamp
     timestampPublisher.set(WPIUtilJNI.getSystemTime() / 1000000);
@@ -144,14 +142,14 @@ public class VisionIONorthstar implements VisionIO {
 
     // Get AprilTag data
     inputs.receivingFrames = false;
-    var aprilTagQueue = observationSubscriber.readQueue();
+    var aprilTagQueue = readAprilTagFrames();
     for (int i = 0; i < aprilTagQueue.length; i++) {
       inputs.receivingFrames = true;
       processAprilTagFrame(
           aprilTagQueue[i].timestamp / 1000000.0, aprilTagQueue[i].value, observations);
     }
     inputs.poseObservations = observations.toArray(new PoseObservation[0]);
-    aprilTagInputs.fps = fpsAprilTagsSubscriber.get();
+    aprilTagInputs.fps = getAprilTagFps();
 
     if (Constants.ENABLE_EXTRA_LOGGING) {
       aprilTagInputs.timestamps = new double[aprilTagQueue.length];
@@ -173,7 +171,7 @@ public class VisionIONorthstar implements VisionIO {
     objDetectInputs.fps = fpsObjDetectSubscriber.get();
 
     // Get power metrics
-    double[] powerMetrics = powerMetricsSubscriber.get();
+    double[] powerMetrics = getPowerMetrics();
     if (powerMetrics.length >= 4) {
       inputs.cpuPower = powerMetrics[0];
       inputs.gpuPower = powerMetrics[1];
@@ -208,6 +206,50 @@ public class VisionIONorthstar implements VisionIO {
         denoise);
   }
 
+  /**
+   * Returns true if this camera's Northstar instance is connected to NetworkTables.
+   *
+   * @return true if this camera's Northstar instance is connected
+   */
+  protected boolean isConnected() {
+    for (var client : NetworkTableInstance.getDefault().getConnections()) {
+      if (client.remoteId.startsWith(this.deviceId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns the AprilTag frames that Northstar has published since the last call. Each frame's
+   * timestamp is the time at which the image was captured, in microseconds; refer to
+   * processAprilTagFrame for the layout of its values.
+   *
+   * @return the AprilTag frames published since the last call
+   */
+  protected TimestampedDoubleArray[] readAprilTagFrames() {
+    return observationSubscriber.readQueue();
+  }
+
+  /**
+   * Returns the rate, in frames per second, at which Northstar is processing AprilTag frames.
+   *
+   * @return the AprilTag frame rate
+   */
+  protected long getAprilTagFps() {
+    return fpsAprilTagsSubscriber.get();
+  }
+
+  /**
+   * Returns the power metrics published by the Northstar coprocessor: CPU power, GPU power, ANE
+   * power, and thermal pressure (0 = nominal, 1 = fair, 2 = serious, 3 = critical).
+   *
+   * @return the power metrics, or an empty array if none have been published
+   */
+  protected double[] getPowerMetrics() {
+    return powerMetricsSubscriber.get();
+  }
+
   public void setRecording(boolean active) {
     isRecordingPublisher.set(active);
   }
@@ -216,6 +258,26 @@ public class VisionIONorthstar implements VisionIO {
     throttleFpsPublisher.set(fps);
   }
 
+  /**
+   * Converts one AprilTag frame published by Northstar into a pose observation. A frame's values
+   * are laid out as follows:
+   *
+   * <ul>
+   *   <li>the number of camera poses: 0 if no pose was solved, 1 if multiple tags were seen, or 2
+   *       if a single tag was seen
+   *   <li>for each camera pose: its reprojection error, in pixels, followed by the camera's
+   *       field-relative pose as x, y, z, qw, qx, qy, qz
+   *   <li>the number of tags seen, followed by the ID of each tag
+   *   <li>for each tag seen: its ID, the angles to its four corners, and its distance (not used)
+   * </ul>
+   *
+   * <p>When a single tag is seen, the two camera poses are the two solutions that fit the tag's
+   * corners, and the one with the lower reprojection error is first.
+   *
+   * @param timestamp the time at which the frame's image was captured, in seconds
+   * @param values the frame's values
+   * @param observations the list to which the pose observation, if any, is added
+   */
   private void processAprilTagFrame(
       double timestamp, double[] values, List<PoseObservation> observations) {
 

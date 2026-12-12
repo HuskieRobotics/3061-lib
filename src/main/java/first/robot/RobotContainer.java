@@ -18,8 +18,8 @@ import first.lib.util.FieldConstants;
 import first.lib.vision.Vision;
 import first.lib.vision.VisionIO;
 import first.lib.vision.VisionIONorthstar;
+import first.lib.vision.VisionIONorthstarSim;
 import first.lib.vision.VisionIOPhotonVision;
-import first.lib.vision.VisionIOSim;
 import first.robot.Constants.Mode;
 import first.robot.commands.ArmCommandFactory;
 import first.robot.commands.AutonomousCommandsFactory;
@@ -254,12 +254,15 @@ public class RobotContainer {
     CameraConfig[] cameraConfigs = config.getCameraConfigs();
     VisionIO[] visionIOs = new VisionIO[cameraConfigs.length];
     for (int i = 0; i < visionIOs.length; i++) {
+      // In simulation, the wheels never slip, so the pose from the wheels and the gyro alone is the
+      // robot's true pose. The simulated cameras observe the true pose (with noise), and vision
+      // corrects the estimated pose toward it, as on the robot. (For PhotonVision cameras, use
+      // VisionIOPhotonVisionSim instead.)
       visionIOs[i] =
-          new VisionIOSim(
-              cameraConfigs[i].id(),
-              FieldConstants.defaultAprilTagType.getLayout(),
-              swerveDrivetrain::getPose,
-              cameraConfigs[i].robotToCameraTransform());
+          new VisionIONorthstarSim(
+              FieldConstants.defaultAprilTagType,
+              cameraConfigs[i],
+              swerveDrivetrain::getOdometryPose);
     }
     vision = new Vision(visionIOs);
 
