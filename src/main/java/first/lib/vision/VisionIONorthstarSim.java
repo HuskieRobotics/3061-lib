@@ -37,10 +37,11 @@ import org.wpilib.system.Timer;
  *   <li>captures frames at a regular rate (lowered by setThrottleFps) on its own clock, delivers
  *       each one after a random latency, and occasionally drops one
  *   <li>adds noise to the camera pose that grows with the distance to the tags, shrinks with the
- *       number of tags, and is larger while the camera is moving; each frame's reprojection error
- *       is proportional to how noisy it is, so the reprojection error indicates how much to trust
- *       the frame, as it does on the robot; the reprojection error is also larger while the camera
- *       is moving, so single-tag poses are more often rejected for ambiguity, as on the robot
+ *       number of tags, and grows with how fast the camera is moving; each frame's reprojection
+ *       error is proportional to how noisy it is, so the reprojection error indicates how much to
+ *       trust the frame, as it does on the robot; the reprojection error is also larger while the
+ *       camera is moving, so single-tag poses are more often rejected for ambiguity, as on the
+ *       robot
  *   <li>occasionally reports a pose that is far off
  *   <li>when it detects a single tag, also reports the mirrored pose that fits the tag's corners
  *       nearly as well, with a reprojection error that grows the more the tag is turned away from
@@ -72,7 +73,9 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
    * @param rotationStdDevCoefficient multiplied by the average distance to the tags and divided by
    *     the number of tags, the standard deviation, in radians, of the noise added to each axis of
    *     the camera's rotation while the camera is still
-   * @param movingNoiseMultiplier how many times larger the noise is while the camera is moving
+   * @param noiseIncreasePerMetersPerSecond how much the noise grows for each meter per second that
+   *     the camera moves, as a fraction of the noise while the camera is still (e.g., with 0.4, the
+   *     noise at 2 m/s is 1.8 times the noise while still)
    * @param singleTagReprojectionErrorPixels the median reprojection error of each of the two camera
    *     poses solved from a single tag while the camera is still; VisionIONorthstar stores the
    *     chosen pose's error in the observation's averageAmbiguity field
@@ -94,7 +97,7 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
       double droppedFrameProbability,
       double translationStdDevCoefficient,
       double rotationStdDevCoefficient,
-      double movingNoiseMultiplier,
+      double noiseIncreasePerMetersPerSecond,
       double singleTagReprojectionErrorPixels,
       double multiTagReprojectionErrorPixels,
       double movingReprojectionErrorPixels,
@@ -117,9 +120,13 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
             .latencyMeanSecs(0.031)
             .latencyStdDevSecs(0.009)
             .droppedFrameProbability(0.05)
+            // The noise was measured from how much each camera's pose changed between consecutive
+            // frames that saw the same tags, less how far the camera moved between them. (While
+            // driving, the robot's estimated pose is off by more than the noise, so comparing the
+            // camera poses to it overstates the noise.)
             .translationStdDevCoefficient(0.007)
-            .rotationStdDevCoefficient(0.007)
-            .movingNoiseMultiplier(2.5)
+            .rotationStdDevCoefficient(0.009)
+            .noiseIncreasePerMetersPerSecond(0.4)
             // For a single tag, Northstar reports the reprojection error of each of the two poses
             // that fit the tag, and VisionIONorthstar stores the chosen pose's error in the
             // observation's averageAmbiguity field. With these values, as in the match log, the
@@ -146,8 +153,7 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
   // the distribution of the reprojection errors and ambiguities in the match log.
   private static final double NOISE_SCALE_LOG_STD_DEV = 0.4;
 
-  // the noise and the reprojection error reach their moving levels once the camera moves this fast
-  // (in the match log, the noise was as large at 0.6 m/s as at 3.5 m/s)
+  // the reprojection error reaches its moving level once the camera moves this fast
   private static final double MOVING_SPEED_MPS = 0.5;
 
   // the interval over which the camera's speed is measured
@@ -425,13 +431,13 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
     // frame is. The reprojection error's scale has a median of 1 so that the parameters specify the
     // median reprojection error. The noise's scale has a root mean square of 1 so that the
     // coefficients specify the standard deviation of the noise.
-    double moving = Math.min(1.0, cameraSpeed / MOVING_SPEED_MPS);
     double errorScale = Math.exp(NOISE_SCALE_LOG_STD_DEV * random.nextGaussian());
     double noiseScale =
         errorScale
             * Math.exp(-NOISE_SCALE_LOG_STD_DEV * NOISE_SCALE_LOG_STD_DEV)
-            * (1.0 + (parameters.movingNoiseMultiplier() - 1.0) * moving);
-    double movingErrorPixels = parameters.movingReprojectionErrorPixels() * moving;
+            * (1.0 + parameters.noiseIncreasePerMetersPerSecond() * cameraSpeed);
+    double movingErrorPixels =
+        parameters.movingReprojectionErrorPixels() * Math.min(1.0, cameraSpeed / MOVING_SPEED_MPS);
     Pose3d measuredCameraPose =
         addNoise(
             cameraPose,

@@ -246,7 +246,7 @@ class VisionIONorthstarSimTest {
   }
 
   @Test
-  void noiseGrowsWithTheSquareOfTheDistanceAndShrinksWithTheNumberOfTags() {
+  void noiseGrowsWithTheSquareOfTheDistanceAndWithSpeedAndShrinksWithTheNumberOfTags() {
     SimParameters noisy = SimParameters.DEFAULT.toBuilder().outlierProbability(0.0).build();
     VisionIONorthstarSim camera = createCamera(noisy, Pose2d::new);
     Pose2d robotPose = findPose(camera, 3.0, 0.0, 1);
@@ -263,14 +263,15 @@ class VisionIONorthstarSimTest {
     double expectedStillStdDev =
         noisy.translationStdDevCoefficient() * averageDistance * averageDistance / tagCount;
 
-    assertEquals(
-        expectedStillStdDev,
-        measureTranslationStdDev(camera, robotPose, 0.0),
-        0.15 * expectedStillStdDev);
-    assertEquals(
-        expectedStillStdDev * noisy.movingNoiseMultiplier(),
-        measureTranslationStdDev(camera, robotPose, 2.0),
-        0.15 * expectedStillStdDev * noisy.movingNoiseMultiplier());
+    for (double cameraSpeed : new double[] {0.0, 1.0, 3.0}) {
+      double expectedStdDev =
+          expectedStillStdDev * (1.0 + noisy.noiseIncreasePerMetersPerSecond() * cameraSpeed);
+      assertEquals(
+          expectedStdDev,
+          measureTranslationStdDev(camera, robotPose, cameraSpeed),
+          0.1 * expectedStdDev,
+          "camera speed: " + cameraSpeed);
+    }
   }
 
   @Test
