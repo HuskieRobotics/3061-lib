@@ -467,6 +467,18 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
+   * Returns the pose of the robot as determined by the wheels and the gyro alone, without any
+   * vision measurements. In simulation, the wheels never slip, so this is the robot's true pose,
+   * which simulated cameras use to generate their observations. On the robot, comparing it to
+   * {@link #getPose()} shows how much vision is correcting odometry.
+   *
+   * @return the pose of the robot as determined by the wheels and the gyro alone
+   */
+  public Pose2d getOdometryPose() {
+    return this.odometry.getOdometryPose();
+  }
+
+  /**
    * Sets the odometry of the robot to the specified pose. This method should only be invoked when
    * the rotation of the robot is known (e.g., at the start of an autonomous path). The origin of
    * the field is always the blue origin (i.e., the positive x-axis points away from the blue
@@ -707,6 +719,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     this.customPose = this.inputs.drivetrain.customPose;
     Logger.recordOutput(SUBSYSTEM_NAME + "/Pose", pose);
     Logger.recordOutput(SUBSYSTEM_NAME + "/CustomPose", this.customPose);
+    Logger.recordOutput(SUBSYSTEM_NAME + "/OdometryPose", this.odometry.getOdometryPose());
 
     // check for position outside the field due to slipping
     this.constrainPoseToField(pose);

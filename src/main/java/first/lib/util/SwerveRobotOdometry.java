@@ -6,6 +6,7 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveDriveOdometry;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.numbers.N1;
@@ -22,9 +23,27 @@ import org.wpilib.math.numbers.N3;
 public class SwerveRobotOdometry extends RobotOdometry {
   private SwerveDrivePoseEstimator estimator = null;
 
+  /**
+   * Tracks the robot's pose from the wheels and the gyro alone; vision measurements are never added
+   * to it. In simulation, there is no wheel slip, so this is the robot's true pose; refer to
+   * getOdometryPose.
+   */
+  private SwerveDriveOdometry odometry = null;
+
   public SwerveRobotOdometry() {
     estimator =
         new SwerveDrivePoseEstimator(
+            RobotConfig.getInstance().getSwerveDriveKinematics(),
+            new Rotation2d(),
+            new SwerveModulePosition[] {
+              new SwerveModulePosition(),
+              new SwerveModulePosition(),
+              new SwerveModulePosition(),
+              new SwerveModulePosition()
+            },
+            new Pose2d());
+    odometry =
+        new SwerveDriveOdometry(
             RobotConfig.getInstance().getSwerveDriveKinematics(),
             new Rotation2d(),
             new SwerveModulePosition[] {
@@ -47,6 +66,19 @@ public class SwerveRobotOdometry extends RobotOdometry {
   }
 
   /**
+   * Returns the pose of the robot as determined by the wheels and the gyro alone, without any
+   * vision measurements. It is reset whenever the estimated pose is reset.
+   *
+   * <p>On the robot, this pose drifts as the wheels slip. In simulation, the wheels never slip, so
+   * this is the robot's true pose; simulated cameras use it to generate their observations.
+   *
+   * @return the pose of the robot as determined by the wheels and the gyro alone
+   */
+  public Pose2d getOdometryPose() {
+    return this.odometry.getPose();
+  }
+
+  /**
    * Resets the pose of the robot to the specified pose. This method resets both the main pose
    * estimator and the custom pose estimator.
    *
@@ -58,6 +90,7 @@ public class SwerveRobotOdometry extends RobotOdometry {
       Rotation2d gyroAngle, SwerveModulePosition[] modulePositions, Pose2d poseMeters) {
     super.resetCustomPose(poseMeters);
     this.estimator.resetPosition(gyroAngle, modulePositions, poseMeters);
+    this.odometry.resetPosition(gyroAngle, modulePositions, poseMeters);
   }
 
   /**
@@ -75,6 +108,7 @@ public class SwerveRobotOdometry extends RobotOdometry {
   public Pose2d updateWithTime(
       double currentTimeSeconds, Rotation2d gyroAngle, SwerveModulePosition[] modulePositions) {
     Logger.recordOutput("RobotOdometry/updateTime", currentTimeSeconds);
+    this.odometry.update(gyroAngle, modulePositions);
     return this.estimator.updateWithTime(currentTimeSeconds, gyroAngle, modulePositions);
   }
 
