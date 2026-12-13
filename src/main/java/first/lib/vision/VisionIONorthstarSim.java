@@ -1,7 +1,5 @@
 package first.lib.vision;
 
-import static first.lib.vision.VisionConstants.*;
-
 import first.lib.RobotConfig;
 import first.lib.util.FieldConstants;
 import java.util.ArrayDeque;
@@ -17,6 +15,7 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.interpolation.TimeInterpolatableBuffer;
 import org.wpilib.networktables.TimestampedDoubleArray;
@@ -35,11 +34,14 @@ import org.wpilib.system.Timer;
  *   <li>detects the tags whose four corners are all within its image, that are within a maximum
  *       distance, and that it views at no more than a maximum angle from straight on; field
  *       elements don't block its view
- *   <li>captures frames at a fixed rate (lowered by setThrottleFps), delivers each one after a
- *       random latency, and occasionally drops one
- *   <li>adds noise to the camera pose that grows with the distance to the tags and shrinks with the
- *       number of tags; each frame's reprojection error is proportional to how noisy it is, so the
- *       reprojection error indicates how much to trust the frame, as it does on the robot
+ *   <li>captures frames at a regular rate (lowered by setThrottleFps) on its own clock, delivers
+ *       each one after a random latency, and occasionally drops one
+ *   <li>adds noise to the camera pose that grows with the distance to the tags, shrinks with the
+ *       number of tags, and is larger while the camera is moving; each frame's reprojection error
+ *       is proportional to how noisy it is, so the reprojection error indicates how much to trust
+ *       the frame, as it does on the robot; the reprojection error is also larger while the camera
+ *       is moving, so single-tag poses are more often rejected for ambiguity, as on the robot
+ *   <li>occasionally reports a pose that is far off
  *   <li>when it detects a single tag, also reports the mirrored pose that fits the tag's corners
  *       nearly as well, with a reprojection error that grows the more the tag is turned away from
  *       the camera and the closer the tag is; a distant tag viewed straight on is ambiguous, as it
@@ -56,9 +58,8 @@ import org.wpilib.system.Timer;
 public class VisionIONorthstarSim extends VisionIONorthstar {
 
   /**
-   * The parameters that determine how a simulated Northstar camera behaves. The defaults are
-   * defined in VisionConstants. To change only some of them, start from the defaults: {@code
-   * SimParameters.DEFAULT.toBuilder().fps(30.0).build()}.
+   * The parameters that determine how a simulated Northstar camera behaves. To change only some of
+   * them, start from the defaults: {@code SimParameters.DEFAULT.toBuilder().fps(30.0).build()}.
    *
    * @param horizontalFovDegrees the camera's horizontal field of view
    * @param fps the rate at which the camera captures and processes frames
@@ -67,12 +68,20 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
    * @param droppedFrameProbability the probability that a frame is dropped
    * @param translationStdDevCoefficient multiplied by the square of the average distance to the
    *     tags and divided by the number of tags, the standard deviation, in meters, of the noise
-   *     added to each axis of the camera's position
+   *     added to each axis of the camera's position while the camera is still
    * @param rotationStdDevCoefficient multiplied by the average distance to the tags and divided by
    *     the number of tags, the standard deviation, in radians, of the noise added to each axis of
-   *     the camera's rotation
-   * @param reprojectionErrorPixels the typical reprojection error of a solved camera pose
-   * @param outlierProbability the probability that a frame's pose is wildly incorrect
+   *     the camera's rotation while the camera is still
+   * @param movingNoiseMultiplier how many times larger the noise is while the camera is moving
+   * @param singleTagReprojectionErrorPixels the median reprojection error of each of the two camera
+   *     poses solved from a single tag while the camera is still; VisionIONorthstar stores the
+   *     chosen pose's error in the observation's averageAmbiguity field
+   * @param multiTagReprojectionErrorPixels the median reprojection error of a camera pose solved
+   *     from multiple tags while the camera is still
+   * @param movingReprojectionErrorPixels the additional reprojection error while the camera is
+   *     moving, which is combined with the reprojection error while still as the square root of the
+   *     sum of their squares
+   * @param outlierProbability the probability that a frame's pose is far off
    * @param maxTagDistanceMeters the maximum distance at which a tag is detected
    * @param maxTagViewingAngleDegrees the maximum angle from straight on at which a tag is detected
    */
@@ -85,40 +94,77 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
       double droppedFrameProbability,
       double translationStdDevCoefficient,
       double rotationStdDevCoefficient,
-      double reprojectionErrorPixels,
+      double movingNoiseMultiplier,
+      double singleTagReprojectionErrorPixels,
+      double multiTagReprojectionErrorPixels,
+      double movingReprojectionErrorPixels,
       double outlierProbability,
       double maxTagDistanceMeters,
       double maxTagViewingAngleDegrees) {
 
+    /**
+     * The defaults. Unless noted otherwise, they were measured from a match log (Roboteer Rumble
+     * 2026, E6).
+     */
     public static final SimParameters DEFAULT =
-        new SimParameters(
-            SIM_NORTHSTAR_HORIZONTAL_FOV_DEGREES,
-            SIM_NORTHSTAR_FPS,
-            SIM_NORTHSTAR_LATENCY_MEAN_SECS,
-            SIM_NORTHSTAR_LATENCY_STD_DEV_SECS,
-            SIM_NORTHSTAR_DROPPED_FRAME_PROBABILITY,
-            SIM_NORTHSTAR_TRANSLATION_STD_DEV_COEFFICIENT,
-            SIM_NORTHSTAR_ROTATION_STD_DEV_COEFFICIENT,
-            SIM_NORTHSTAR_REPROJECTION_ERROR_PIXELS,
-            SIM_NORTHSTAR_OUTLIER_PROBABILITY,
-            SIM_NORTHSTAR_MAX_TAG_DISTANCE_METERS,
-            SIM_NORTHSTAR_MAX_TAG_VIEWING_ANGLE_DEGREES);
+        SimParameters.builder()
+            // the Basler cameras calibrate to a focal length of about 1235 pixels, which, for the
+            // 1800-pixel-wide images in the camera configurations, is about 72 degrees
+            .horizontalFovDegrees(72.0)
+            .fps(50.0)
+            // the robot processes a frame at its next iteration, so the latency that it reports is
+            // longer (about 41 ms on average)
+            .latencyMeanSecs(0.031)
+            .latencyStdDevSecs(0.009)
+            .droppedFrameProbability(0.05)
+            .translationStdDevCoefficient(0.007)
+            .rotationStdDevCoefficient(0.007)
+            .movingNoiseMultiplier(2.5)
+            // For a single tag, Northstar reports the reprojection error of each of the two poses
+            // that fit the tag, and VisionIONorthstar stores the chosen pose's error in the
+            // observation's averageAmbiguity field. With these values, as in the match log, the
+            // ambiguity of about 14% of single-tag poses while driving, and of about 1% while
+            // still, is at least AMBIGUITY_THRESHOLD, which Vision rejects.
+            .singleTagReprojectionErrorPixels(0.15)
+            .multiTagReprojectionErrorPixels(0.65)
+            .movingReprojectionErrorPixels(0.4)
+            // about 1% of the multi-tag poses while driving were off by more than half a meter when
+            // the poses just before and after weren't
+            .outlierProbability(0.01)
+            .maxTagDistanceMeters(8.0)
+            // an estimate
+            .maxTagViewingAngleDegrees(75.0)
+            .build();
   }
 
   // the image size to assume if the camera's configuration doesn't specify one
   private static final int DEFAULT_IMAGE_WIDTH = 1920;
   private static final int DEFAULT_IMAGE_HEIGHT = 1200;
 
-  // How noisy each frame is (e.g., due to motion blur) varies from frame to frame. It is a multiple
-  // of the typical noise drawn from a log-normal distribution with this standard deviation.
-  private static final double NOISE_SCALE_LOG_STD_DEV = 0.35;
+  // How noisy each frame is varies from frame to frame: it is drawn from a log-normal distribution
+  // with this standard deviation, which, with the other reprojection error parameters, best matches
+  // the distribution of the reprojection errors and ambiguities in the match log.
+  private static final double NOISE_SCALE_LOG_STD_DEV = 0.4;
+
+  // the noise and the reprojection error reach their moving levels once the camera moves this fast
+  // (in the match log, the noise was as large at 0.6 m/s as at 3.5 m/s)
+  private static final double MOVING_SPEED_MPS = 0.5;
+
+  // the interval over which the camera's speed is measured
+  private static final double CAMERA_SPEED_INTERVAL_SECS = 0.05;
+
+  // the standard deviation of the time between frames (measured from the match log); because of it,
+  // the time at which frames are captured drifts relative to the robot's iterations, as on the
+  // robot
+  private static final double CAPTURE_INTERVAL_STD_DEV_SECS = 0.0004;
 
   // the reprojection errors of the two poses that fit a single tag vary independently by this
   // fraction, so that the incorrect pose occasionally fits better when the two are hard to tell
   // apart
   private static final double REPROJECTION_ERROR_VARIATION = 0.25;
 
-  // the standard deviation of the error in an outlier's position and rotation
+  // the standard deviation of the error in an outlier's position and rotation (in the match log,
+  // the poses that were far off were typically off by 0.5 to 1.5 meters)
   private static final double OUTLIER_TRANSLATION_STD_DEV_METERS = 0.5;
   private static final double OUTLIER_ROTATION_STD_DEV_RADIANS = Math.toRadians(10.0);
 
@@ -199,6 +245,7 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
       SimParameters parameters,
       Random random) {
     super(layoutType, camera);
+
     this.poseSupplier = poseSupplier;
     this.robotToCamera = camera.robotToCameraTransform();
     this.tags = layoutType.getLayout().getTags();
@@ -256,7 +303,7 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
         // never was, so discard them and start capturing again.
         this.poseHistory.clear();
         this.pendingFrames.clear();
-        this.nextCaptureTime = now;
+        restartCapturing(now);
       }
     }
     this.poseHistory.addSample(now, pose);
@@ -268,14 +315,20 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
       return;
     }
     if (this.nextCaptureTime < 0.0 || this.nextCaptureTime < now - MAX_CAPTURE_CATCH_UP_SECS) {
-      this.nextCaptureTime = now;
+      restartCapturing(now);
     }
 
     // capture each frame based on where the robot was at the time, which is between iterations
     while (this.nextCaptureTime <= now) {
       captureFrame(this.nextCaptureTime);
-      this.nextCaptureTime += 1.0 / getFps();
+      this.nextCaptureTime +=
+          Math.max(0.0, 1.0 / getFps() + CAPTURE_INTERVAL_STD_DEV_SECS * random.nextGaussian());
     }
+  }
+
+  private void restartCapturing(double now) {
+    // the camera's clock isn't synchronized with the robot's iterations
+    this.nextCaptureTime = now + random.nextDouble() / getFps();
   }
 
   private void captureFrame(double captureTime) {
@@ -297,7 +350,31 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
     this.lastArrivalTime = arrivalTime;
 
     this.pendingFrames.addLast(
-        new PendingFrame(captureTime, arrivalTime, generateFrame(pose.get())));
+        new PendingFrame(
+            captureTime, arrivalTime, generateFrame(pose.get(), getCameraSpeed(captureTime))));
+  }
+
+  /**
+   * Returns how fast the camera was moving at the specified time, including due to the robot
+   * rotating.
+   */
+  private double getCameraSpeed(double time) {
+    Optional<Pose2d> pose = this.poseHistory.getSample(time);
+    Optional<Pose2d> earlierPose = this.poseHistory.getSample(time - CAMERA_SPEED_INTERVAL_SECS);
+    if (pose.isEmpty() || earlierPose.isEmpty()) {
+      return 0.0;
+    }
+    Translation2d robotToCameraTranslation = this.robotToCamera.getTranslation().toTranslation2d();
+    Translation2d cameraPosition =
+        pose.get()
+            .getTranslation()
+            .plus(robotToCameraTranslation.rotateBy(pose.get().getRotation()));
+    Translation2d earlierCameraPosition =
+        earlierPose
+            .get()
+            .getTranslation()
+            .plus(robotToCameraTranslation.rotateBy(earlierPose.get().getRotation()));
+    return cameraPosition.getDistance(earlierCameraPosition) / CAMERA_SPEED_INTERVAL_SECS;
   }
 
   private TimestampedDoubleArray[] receiveFrames(double now) {
@@ -321,9 +398,10 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
    * layout.
    *
    * @param robotPose the robot's true pose when the image is captured
+   * @param cameraSpeed how fast the camera is moving, in meters per second
    * @return the frame's values
    */
-  double[] generateFrame(Pose2d robotPose) {
+  double[] generateFrame(Pose2d robotPose, double cameraSpeed) {
     Pose3d cameraPose = new Pose3d(robotPose).plus(this.robotToCamera);
 
     List<FieldTag> visibleTags = new ArrayList<>();
@@ -344,8 +422,16 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
     double averageDistance = totalDistance / tagCount;
 
     // Both the noise added to the camera pose and the reprojection error scale with how noisy this
-    // frame is.
-    double noiseScale = Math.exp(NOISE_SCALE_LOG_STD_DEV * random.nextGaussian());
+    // frame is. The reprojection error's scale has a median of 1 so that the parameters specify the
+    // median reprojection error. The noise's scale has a root mean square of 1 so that the
+    // coefficients specify the standard deviation of the noise.
+    double moving = Math.min(1.0, cameraSpeed / MOVING_SPEED_MPS);
+    double errorScale = Math.exp(NOISE_SCALE_LOG_STD_DEV * random.nextGaussian());
+    double noiseScale =
+        errorScale
+            * Math.exp(-NOISE_SCALE_LOG_STD_DEV * NOISE_SCALE_LOG_STD_DEV)
+            * (1.0 + (parameters.movingNoiseMultiplier() - 1.0) * moving);
+    double movingErrorPixels = parameters.movingReprojectionErrorPixels() * moving;
     Pose3d measuredCameraPose =
         addNoise(
             cameraPose,
@@ -362,10 +448,12 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
               OUTLIER_TRANSLATION_STD_DEV_METERS,
               OUTLIER_ROTATION_STD_DEV_RADIANS);
     }
-    double error = sampleReprojectionError(noiseScale);
-
     List<Double> values = new ArrayList<>();
     if (tagCount > 1) {
+      double error =
+          sampleReprojectionError(
+              Math.hypot(parameters.multiTagReprojectionErrorPixels(), movingErrorPixels),
+              errorScale);
       values.add(1.0);
       addCameraPose(values, error, measuredCameraPose);
     } else {
@@ -373,9 +461,13 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
       // first.
       Pose3d tagPose = visibleTags.get(0).getPose();
       Pose3d mirroredCameraPose = getMirroredCameraPose(measuredCameraPose, tagPose);
+      double medianErrorPixels =
+          Math.hypot(parameters.singleTagReprojectionErrorPixels(), movingErrorPixels);
+      double error = sampleReprojectionError(medianErrorPixels, errorScale);
       double mirroredError =
           Math.hypot(
-              sampleReprojectionError(noiseScale), getMirroredPoseErrorPixels(cameraPose, tagPose));
+              sampleReprojectionError(medianErrorPixels, errorScale),
+              getMirroredPoseErrorPixels(cameraPose, tagPose));
       values.add(2.0);
       if (error <= mirroredError) {
         addCameraPose(values, error, measuredCameraPose);
@@ -498,9 +590,9 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
         / (2.0 * Math.sqrt(2.0) * distance * distance);
   }
 
-  private double sampleReprojectionError(double noiseScale) {
-    return parameters.reprojectionErrorPixels()
-        * noiseScale
+  private double sampleReprojectionError(double medianErrorPixels, double errorScale) {
+    return medianErrorPixels
+        * errorScale
         * Math.abs(1.0 + REPROJECTION_ERROR_VARIATION * random.nextGaussian());
   }
 

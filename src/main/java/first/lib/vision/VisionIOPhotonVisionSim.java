@@ -1,7 +1,5 @@
 package first.lib.vision;
 
-import static first.lib.vision.VisionConstants.*;
-
 import java.util.function.Supplier;
 import org.photonvision.simulation.PhotonCameraSim;
 import org.photonvision.simulation.SimCameraProperties;
@@ -24,6 +22,12 @@ public class VisionIOPhotonVisionSim extends VisionIOPhotonVision {
   private static final double DIAGONAL_FOV = 89.0; // FOV in degrees
   private static final int IMG_WIDTH = 1920; // image width in px
   private static final int IMG_HEIGHT = 1200; // image heigh in px
+
+  // the average error in pixels for the simulated camera
+  private static final double SIM_AVERAGE_ERROR_PIXELS = 0.1;
+
+  // the standard deviation of the error in pixels for the simulated camera
+  private static final double SIM_ERROR_STD_DEV_PIXELS = 0.05;
 
   private Supplier<Pose2d> poseSupplier;
   private VisionSystemSim visionSim;

@@ -106,7 +106,7 @@ class VisionIONorthstarSimTest {
     Pose2d robotPose = findPose(camera, 2.0, Math.toRadians(30.0), 2);
     Pose3d cameraPose = getCameraPose(robotPose);
 
-    double[] frame = camera.generateFrame(robotPose);
+    double[] frame = camera.generateFrame(robotPose, 0.0);
     Pose3d tagPose = getTagPose((int) frame[18]);
 
     assertEquals(2, (int) frame[0]);
@@ -233,7 +233,7 @@ class VisionIONorthstarSimTest {
     Pose2d robotPose = new Pose2d(-5.0, -5.0, Rotation2d.fromDegrees(225.0));
     VisionIONorthstarSim camera = createCamera(NO_NOISE, () -> robotPose);
 
-    assertEquals(0, camera.generateFrame(robotPose)[0]);
+    assertEquals(0, camera.generateFrame(robotPose, 0.0)[0]);
 
     update(camera);
     SimHooks.stepTiming(0.1);
@@ -252,7 +252,7 @@ class VisionIONorthstarSimTest {
     Pose2d robotPose = findPose(camera, 3.0, 0.0, 1);
     Pose3d cameraPose = getCameraPose(robotPose);
 
-    double[] frame = camera.generateFrame(robotPose);
+    double[] frame = camera.generateFrame(robotPose, 0.0);
     int tagCount = (int) frame[9];
     double totalDistance = 0.0;
     for (int i = 0; i < tagCount; i++) {
@@ -260,27 +260,78 @@ class VisionIONorthstarSimTest {
           getTagPose((int) frame[10 + i]).getTranslation().getDistance(cameraPose.getTranslation());
     }
     double averageDistance = totalDistance / tagCount;
+    double expectedStillStdDev =
+        noisy.translationStdDevCoefficient() * averageDistance * averageDistance / tagCount;
 
+    assertEquals(
+        expectedStillStdDev,
+        measureTranslationStdDev(camera, robotPose, 0.0),
+        0.15 * expectedStillStdDev);
+    assertEquals(
+        expectedStillStdDev * noisy.movingNoiseMultiplier(),
+        measureTranslationStdDev(camera, robotPose, 2.0),
+        0.15 * expectedStillStdDev * noisy.movingNoiseMultiplier());
+  }
+
+  @Test
+  void singleTagAmbiguityIsLargerWhileMoving() {
+    VisionIONorthstarSim camera = createCamera(NO_NOISE, Pose2d::new);
+    Pose2d robotPose = findPose(camera, 1.5, Math.toRadians(40.0), 2);
+
+    double still = getAmbiguousFraction(camera, robotPose, 0.0);
+    double moving = getAmbiguousFraction(camera, robotPose, 2.0);
+
+    // in the match log, close tags viewed at an angle were ambiguous about 9% of the time while
+    // still and 20% to 50% of the time while driving
+    assertTrue(still < 0.05, "still: " + still);
+    assertTrue(moving > 0.15, "moving: " + moving);
+  }
+
+  /**
+   * Returns the fraction of the single-tag frames that VisionIONorthstar accepts whose correct pose
+   * has an ambiguity of at least AMBIGUITY_THRESHOLD, which Vision rejects.
+   */
+  private static double getAmbiguousFraction(
+      VisionIONorthstarSim camera, Pose2d robotPose, double cameraSpeed) {
+    Pose3d cameraPose = getCameraPose(robotPose);
+    int accepted = 0;
+    int ambiguous = 0;
+    for (int i = 0; i < 2000; i++) {
+      double[] frame = camera.generateFrame(robotPose, cameraSpeed);
+      double error0 = frame[1];
+      double error1 = frame[9];
+      // VisionIONorthstar discards the frame unless one pose fits much better than the other
+      if (!(error0 < error1 * VisionConstants.AMBIGUITY_THRESHOLD
+          || error1 < error0 * VisionConstants.AMBIGUITY_THRESHOLD)) {
+        continue;
+      }
+      accepted++;
+      // while enabled, it chooses the pose that agrees with the gyro, which is the correct one
+      boolean firstIsCorrect =
+          getFramePose(frame, 2).getTranslation().getDistance(cameraPose.getTranslation())
+              < EPSILON;
+      if ((firstIsCorrect ? error0 : error1) >= VisionConstants.AMBIGUITY_THRESHOLD) {
+        ambiguous++;
+      }
+    }
+    return (double) ambiguous / accepted;
+  }
+
+  /** Returns the standard deviation of the noise in each axis of a multi-tag frame's position. */
+  private static double measureTranslationStdDev(
+      VisionIONorthstarSim camera, Pose2d robotPose, double cameraSpeed) {
+    Pose3d cameraPose = getCameraPose(robotPose);
     double sumOfSquares = 0.0;
-    int samples = 2000;
+    int samples = 4000;
     for (int i = 0; i < samples; i++) {
       Translation3d error =
-          getFramePose(camera.generateFrame(robotPose), 2)
+          getFramePose(camera.generateFrame(robotPose, cameraSpeed), 2)
               .getTranslation()
               .minus(cameraPose.getTranslation());
       sumOfSquares += error.getX() * error.getX() + error.getY() * error.getY();
       sumOfSquares += error.getZ() * error.getZ();
     }
-    double stdDev = Math.sqrt(sumOfSquares / (3.0 * samples));
-
-    // each frame's noise is scaled by a log-normal factor whose root mean square is exp(0.35^2)
-    double expectedStdDev =
-        noisy.translationStdDevCoefficient()
-            * averageDistance
-            * averageDistance
-            / tagCount
-            * Math.exp(0.35 * 0.35);
-    assertEquals(expectedStdDev, stdDev, 0.15 * expectedStdDev);
+    return Math.sqrt(sumOfSquares / (3.0 * samples));
   }
 
   private static VisionIONorthstarSim createCamera(
@@ -344,7 +395,7 @@ class VisionIONorthstarSimTest {
                 .toTranslation2d()
                 .plus(new Translation2d(distance, new Rotation2d(direction)));
         Pose2d pose = new Pose2d(cameraPosition, new Rotation2d(direction + Math.PI));
-        if ((int) camera.generateFrame(pose)[0] == poseCount && filter.test(pose)) {
+        if ((int) camera.generateFrame(pose, 0.0)[0] == poseCount && filter.test(pose)) {
           return pose;
         }
       }

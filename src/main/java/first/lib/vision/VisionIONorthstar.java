@@ -272,7 +272,9 @@ public class VisionIONorthstar implements VisionIO {
    * </ul>
    *
    * <p>When a single tag is seen, the two camera poses are the two solutions that fit the tag's
-   * corners, and the one with the lower reprojection error is first.
+   * corners, and the one with the lower reprojection error is first. The chosen pose's reprojection
+   * error is stored in the observation's averageAmbiguity field. When multiple tags are seen, the
+   * reprojection error is stored in its reprojectionError field.
    *
    * @param timestamp the time at which the frame's image was captured, in seconds
    * @param values the frame's values
