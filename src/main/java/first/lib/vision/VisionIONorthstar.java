@@ -84,6 +84,22 @@ public class VisionIONorthstar implements VisionIO {
     denoisePublisher.set(camera.denoise());
     configTable.getDoubleTopic("fiducial_size_m").publish().set(FieldConstants.aprilTagWidth);
     configTable.getStringTopic("tag_layout").publish().set(layoutString);
+    // Northstar's simulated camera draws the tags it would see from the robot's pose, so it needs
+    // to know where the camera is on the robot; on the robot, Northstar ignores this
+    Quaternion robotToCameraRotation = robotToCameraTransform.getRotation().getQuaternion();
+    configTable
+        .getDoubleArrayTopic("robot_to_camera")
+        .publish()
+        .set(
+            new double[] {
+              robotToCameraTransform.getX(),
+              robotToCameraTransform.getY(),
+              robotToCameraTransform.getZ(),
+              robotToCameraRotation.getW(),
+              robotToCameraRotation.getX(),
+              robotToCameraRotation.getY(),
+              robotToCameraRotation.getZ()
+            });
     isRecordingPublisher = configTable.getBooleanTopic("is_recording").publish();
     isRecordingPublisher.set(false);
     timestampPublisher = configTable.getIntegerTopic("timestamp").publish();

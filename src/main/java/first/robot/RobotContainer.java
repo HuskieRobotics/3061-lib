@@ -257,12 +257,17 @@ public class RobotContainer {
       // In simulation, the wheels never slip, so the pose from the wheels and the gyro alone is the
       // robot's true pose. The simulated cameras observe the true pose (with noise), and vision
       // corrects the estimated pose toward it, as on the robot. (For PhotonVision cameras, use
-      // VisionIOPhotonVisionSim instead.)
-      visionIOs[i] =
-          new VisionIONorthstarSim(
-              FieldConstants.defaultAprilTagType,
-              cameraConfigs[i],
-              swerveDrivetrain::getOdometryPose);
+      // VisionIOPhotonVisionSim instead.) Northstar's simulated cameras draw their frames from the
+      // true pose too, which the drivetrain logs as Drivetrain/OdometryPose.
+      if (Constants.SIMULATE_WITH_NORTHSTAR) {
+        visionIOs[i] = new VisionIONorthstar(FieldConstants.defaultAprilTagType, cameraConfigs[i]);
+      } else {
+        visionIOs[i] =
+            new VisionIONorthstarSim(
+                FieldConstants.defaultAprilTagType,
+                cameraConfigs[i],
+                swerveDrivetrain::getOdometryPose);
+      }
     }
     vision = new Vision(visionIOs);
 
