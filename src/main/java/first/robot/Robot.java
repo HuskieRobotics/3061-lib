@@ -33,6 +33,7 @@ import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.net.WebServer;
+import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.system.Filesystem;
 import org.wpilib.system.RobotController;
@@ -354,5 +355,16 @@ public class Robot extends LoggedRobot {
     }
 
     robotContainer.teleopInit();
+  }
+
+  /** This method is invoked periodically in simulation. */
+  @Override
+  public void simulationPeriodic() {
+    // AdvantageKit publishes every loop's outputs to NetworkTables, which sends them every 100 ms
+    // unless flushed. Northstar's simulated cameras draw a frame for each robot loop they hear
+    // about, so send the outputs every loop.
+    if (Constants.SIMULATE_WITH_NORTHSTAR) {
+      NetworkTableInstance.getDefault().flush();
+    }
   }
 }

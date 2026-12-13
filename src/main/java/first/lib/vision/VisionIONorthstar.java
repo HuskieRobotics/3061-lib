@@ -34,6 +34,9 @@ public class VisionIONorthstar implements VisionIO {
   // between reads, the oldest are lost
   protected static final int FRAME_QUEUE_SIZE = 5;
 
+  // from 2027, NetworkTables timestamps and WPIUtilJNI.getSystemTime are in nanoseconds
+  protected static final double NANOSECONDS_PER_SECOND = 1e9;
+
   private final String deviceId;
   private final DoubleArraySubscriber observationSubscriber;
   private final DoubleArraySubscriber objDetectObservationSubscriber;
@@ -81,6 +84,22 @@ public class VisionIONorthstar implements VisionIO {
     denoisePublisher.set(camera.denoise());
     configTable.getDoubleTopic("fiducial_size_m").publish().set(FieldConstants.aprilTagWidth);
     configTable.getStringTopic("tag_layout").publish().set(layoutString);
+    // Northstar's simulated camera draws the tags it would see from the robot's pose, so it needs
+    // to know where the camera is on the robot; on the robot, Northstar ignores this
+    Quaternion robotToCameraRotation = robotToCameraTransform.getRotation().getQuaternion();
+    configTable
+        .getDoubleArrayTopic("robot_to_camera")
+        .publish()
+        .set(
+            new double[] {
+              robotToCameraTransform.getX(),
+              robotToCameraTransform.getY(),
+              robotToCameraTransform.getZ(),
+              robotToCameraRotation.getW(),
+              robotToCameraRotation.getX(),
+              robotToCameraRotation.getY(),
+              robotToCameraRotation.getZ()
+            });
     isRecordingPublisher = configTable.getBooleanTopic("is_recording").publish();
     isRecordingPublisher.set(false);
     timestampPublisher = configTable.getIntegerTopic("timestamp").publish();
@@ -133,8 +152,8 @@ public class VisionIONorthstar implements VisionIO {
     // Update NT connection status
     inputs.connected = isConnected();
 
-    // Publish timestamp
-    timestampPublisher.set(WPIUtilJNI.getSystemTime() / 1000000);
+    // Publish timestamp, in seconds
+    timestampPublisher.set((long) (WPIUtilJNI.getSystemTime() / NANOSECONDS_PER_SECOND));
 
     eventNamePublisher.set(MatchState.getEventName());
     matchTypePublisher.set(MatchState.getMatchType().ordinal());
@@ -146,7 +165,9 @@ public class VisionIONorthstar implements VisionIO {
     for (int i = 0; i < aprilTagQueue.length; i++) {
       inputs.receivingFrames = true;
       processAprilTagFrame(
-          aprilTagQueue[i].timestamp / 1000000.0, aprilTagQueue[i].value, observations);
+          aprilTagQueue[i].timestamp / NANOSECONDS_PER_SECOND,
+          aprilTagQueue[i].value,
+          observations);
     }
     inputs.poseObservations = observations.toArray(new PoseObservation[0]);
     aprilTagInputs.fps = getAprilTagFps();
@@ -155,7 +176,7 @@ public class VisionIONorthstar implements VisionIO {
       aprilTagInputs.timestamps = new double[aprilTagQueue.length];
       aprilTagInputs.frames = new double[aprilTagQueue.length][];
       for (int i = 0; i < aprilTagQueue.length; i++) {
-        aprilTagInputs.timestamps[i] = aprilTagQueue[i].timestamp / 1000000.0;
+        aprilTagInputs.timestamps[i] = aprilTagQueue[i].timestamp / NANOSECONDS_PER_SECOND;
         aprilTagInputs.frames[i] = aprilTagQueue[i].value;
       }
     }
@@ -165,7 +186,7 @@ public class VisionIONorthstar implements VisionIO {
     objDetectInputs.timestamps = new double[objDetectQueue.length];
     objDetectInputs.frames = new double[objDetectQueue.length][];
     for (int i = 0; i < objDetectQueue.length; i++) {
-      objDetectInputs.timestamps[i] = objDetectQueue[i].timestamp / 1000000.0;
+      objDetectInputs.timestamps[i] = objDetectQueue[i].timestamp / NANOSECONDS_PER_SECOND;
       objDetectInputs.frames[i] = objDetectQueue[i].value;
     }
     objDetectInputs.fps = fpsObjDetectSubscriber.get();
@@ -222,7 +243,7 @@ public class VisionIONorthstar implements VisionIO {
 
   /**
    * Returns the AprilTag frames that Northstar has published since the last call. Each frame's
-   * timestamp is the time at which the image was captured, in microseconds; refer to
+   * timestamp is the time at which the image was captured, in nanoseconds; refer to
    * processAprilTagFrame for the layout of its values.
    *
    * @return the AprilTag frames published since the last call

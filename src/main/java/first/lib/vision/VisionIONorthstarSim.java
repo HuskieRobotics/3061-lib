@@ -387,9 +387,10 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
     List<TimestampedDoubleArray> frames = new ArrayList<>();
     while (!this.pendingFrames.isEmpty() && this.pendingFrames.peekFirst().arrivalTime() <= now) {
       PendingFrame frame = this.pendingFrames.removeFirst();
-      // as with Northstar, a frame's timestamp is the time at which it was captured
-      long timestampMicros = Math.round(frame.captureTime() * 1_000_000.0);
-      frames.add(new TimestampedDoubleArray(timestampMicros, timestampMicros, frame.values()));
+      // as with Northstar, a frame's timestamp is the time at which it was captured, in nanoseconds
+      // like every NetworkTables timestamp
+      long timestampNanos = Math.round(frame.captureTime() * NANOSECONDS_PER_SECOND);
+      frames.add(new TimestampedDoubleArray(timestampNanos, timestampNanos, frame.values()));
     }
 
     // as with the NetworkTables subscriber, only the most recent frames are kept between reads
