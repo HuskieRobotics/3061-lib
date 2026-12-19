@@ -2,6 +2,7 @@ package first.lib.bfg;
 
 import first.lib.RobotConfig;
 import first.lib.energy.EnergyMonitor;
+import first.lib.leds.LEDs;
 import first.robot.Constants;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.SubsystemBase;
@@ -21,6 +22,14 @@ import org.wpilib.util.Alert;
  *   <li>match data once, when the robot is disabled after teleop while connected to the FMS
  * </ul>
  *
+ * <p>The BFG also signals when to swap the battery. Discharging a lead-acid battery less deeply
+ * extends its life; so, once the battery is half discharged, the swap signal turns on: an alert is
+ * shown and, unless the robot is connected to the FMS, the entire LED strip flashes orange once per
+ * second. The signal stays on until the robot code restarts (i.e., the robot is powered off), even
+ * if the battery's voltage recovers. If the robot's config specifies a BFG but the BFG isn't
+ * connected (e.g., the battery in the robot doesn't have a BFG), the swap can't be signaled; so, a
+ * "BFG not connected" alert is shown instead.
+ *
  * <p>Like {@link first.lib.leds.LEDs}, the BFG is a singleton subsystem so that its data is
  * available throughout the robot code. No commands require it; it is a subsystem so that the
  * command scheduler invokes its periodic method every robot loop. The scheduler invokes subsystems'
@@ -36,11 +45,25 @@ public class BFG extends SubsystemBase {
   // that after the BFG connects before reading the battery and charge-cycle data
   private static final double BATTERY_INPUTS_DELAY_SECS = 2.0;
 
+  // the fraction of the battery's capacity that it is discharged when the swap signal turns on
+  private static final double SWAP_DISCHARGE_FRACTION = 0.5;
+
   private static final Alert invalidCANIDAlert =
       new Alert(
           SUBSYSTEM_NAME,
           "BFG CAN ID must be between 0 and 63; the BFG will not be read",
           Alert.Level.HIGH);
+
+  private static final Alert swapBatteryAlert =
+      new Alert(
+          SUBSYSTEM_NAME + "SwapBattery",
+          String.format(
+              "Battery is %.0f%% discharged; swap it at the next break to extend its life.",
+              SWAP_DISCHARGE_FRACTION * 100.0),
+          Alert.Level.MEDIUM);
+
+  private static final Alert notConnectedAlert =
+      new Alert(SUBSYSTEM_NAME + "NotConnected", "BFG not connected", Alert.Level.MEDIUM);
 
   private static BFG instance;
 
@@ -68,7 +91,7 @@ public class BFG extends SubsystemBase {
           invalidCANIDAlert.set(true);
         }
       }
-      instance = new BFG(io);
+      instance = new BFG(io, canID != -1);
     }
     return instance;
   }
@@ -83,14 +106,19 @@ public class BFG extends SubsystemBase {
   private boolean hasReadMatchInputs = false;
   private boolean hasTeleopStarted = false;
 
+  private final boolean isConfigured;
+  private boolean isSwapSignalOn = false;
+
   /**
    * Creates a new BFG that reads data via the specified IO.
    *
    * @param io the IO for the BFG
+   * @param isConfigured true if the robot's config specifies a BFG; false otherwise
    */
-  private BFG(BFGIO io) {
+  private BFG(BFGIO io, boolean isConfigured) {
     super(SUBSYSTEM_NAME);
     this.io = io;
+    this.isConfigured = isConfigured;
   }
 
   /**
@@ -134,6 +162,35 @@ public class BFG extends SubsystemBase {
       io.updateMatchInputs(matchInputs);
       Logger.processInputs(SUBSYSTEM_NAME + "/Match", matchInputs);
     }
+
+    updateSwapSignal();
+  }
+
+  /**
+   * Turns on the swap signal once the battery's depth of discharge reaches {@link
+   * #SWAP_DISCHARGE_FRACTION} of its capacity, and keeps it on until the robot code restarts. Like
+   * the battery and match inputs, the signal depends only on logged inputs and the logged robot
+   * state; so, it is the same when replaying a log.
+   */
+  private void updateSwapSignal() {
+    // use the capacity that the BFG has learned for this battery over its charge cycles, not the
+    // effective capacity, which shrinks as the discharge current increases; the capacity is zero
+    // until the battery inputs have been read
+    if (!isSwapSignalOn
+        && inputs.connected
+        && batteryInputs.capacityAh > 0.0
+        && inputs.dodAh >= SWAP_DISCHARGE_FRACTION * batteryInputs.capacityAh) {
+      isSwapSignalOn = true;
+    }
+
+    swapBatteryAlert.set(isSwapSignalOn);
+    if (isSwapSignalOn && !RobotState.isFMSAttached()) {
+      LEDs.getInstance().requestState(LEDs.States.SWAP_BATTERY);
+    }
+    Logger.recordOutput(SUBSYSTEM_NAME + "/SwapSignalOn", isSwapSignalOn);
+
+    // without a connected BFG, the swap can't be signaled
+    notConnectedAlert.set(isConfigured && !inputs.connected);
   }
 
   /**
