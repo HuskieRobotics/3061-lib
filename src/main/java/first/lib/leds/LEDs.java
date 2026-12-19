@@ -80,6 +80,7 @@ public abstract class LEDs extends SubsystemBase {
     FALLEN(strobe(Color.WHITE, STROBE_FAST_PERIOD), true),
     AUTO_FADE((LEDs leds, Section section) -> leds.apply(section, leds.autoFadePattern())),
     LOW_BATTERY(LEDPattern.solid(Color.ORANGE)),
+    SWAP_BATTERY(strobe(Color.ORANGE, STROBE_SWAP_BATTERY_PERIOD), true),
     DISABLED_DEMO_MODE((LEDs leds, Section section) -> leds.updateToPridePattern(), true),
     NO_AUTO_SELECTED(LEDPattern.solid(Color.YELLOW)),
     DISABLED(LEDs::updateToDisabledPattern),
@@ -149,6 +150,7 @@ public abstract class LEDs extends SubsystemBase {
   // pattern periods, in seconds
   private static final double STROBE_FAST_PERIOD = 0.1;
   private static final double STROBE_SLOW_PERIOD = 0.2;
+  private static final double STROBE_SWAP_BATTERY_PERIOD = 1.0;
   private static final double BREATH_PERIOD = 1.0;
   private static final double PULSE_PERIOD = 0.5;
   private static final double WAVE_SLOW_PERIOD = 3.0;
