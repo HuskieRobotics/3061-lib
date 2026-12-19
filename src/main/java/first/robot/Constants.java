@@ -29,6 +29,11 @@ public final class Constants {
   public static final boolean DEMO_MODE = false;
   public static final boolean ENABLE_EXTRA_LOGGING = false;
 
+  // in simulation, set to true to process the cameras' frames with Northstar running on this
+  // computer, which draws them from the robot's pose (refer to "Running against a robot simulation"
+  // in Northstar's README), instead of simulating what Northstar would report
+  public static final boolean SIMULATE_WITH_NORTHSTAR = false;
+
   private static final RobotType ROBOT = RobotType.ROBOT_SIMBOT;
   private static final Alert invalidRobotAlert =
       new Alert(
