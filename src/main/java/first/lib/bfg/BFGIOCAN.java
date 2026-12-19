@@ -22,8 +22,16 @@ import org.wpilib.hardware.hal.can.CANReceiveMessage;
  * the API ID is xx shifted left by two bits, and the device ID must be between 0 and 63. The
  * heartbeat frame uses device type 31 (firmware update) instead.
  *
- * <p>The manual is ambiguous about a few fields. Where it is, this class follows the most likely
- * interpretation, noted where the field is decoded; these should be verified on a robot.
+ * <p>Where the manual is ambiguous or silent (a field's position, signedness, or units), this class
+ * decodes the field as Playing With Fusion's 2026 roboRIO driver (2026.5.08) does, as found by
+ * disassembling the driver. The 2026 vendordep has three bugs that this class doesn't copy; so,
+ * these values will differ from the vendordep's:
+ *
+ * <ul>
+ *   <li>its charge state names are off by one from the manual (it names 0 "Discharge");
+ *   <li>its battery age is the bits of a float returned as a long; and
+ *   <li>its last cycle's minimum depth of discharge in watt-hours is the minimum in amp-hours.
+ * </ul>
  */
 public class BFGIOCAN implements BFGIO {
 
@@ -53,6 +61,7 @@ public class BFGIOCAN implements BFGIO {
   private static final double JOULES_PER_ENERGY_BIT = 128.0;
   private static final double JOULES_PER_WATT_HOUR = 3600.0;
   private static final double SECONDS_PER_DAY = 86400.0;
+  private static final double MILLISECONDS_PER_SECOND = 1000.0;
 
   // the 2026 vendordep's names for the values of the charge state byte, in order
   private static final String[] CHARGE_STATES = {
@@ -67,6 +76,9 @@ public class BFGIOCAN implements BFGIO {
   private final CAN bfg;
   private final CAN bfgHeartbeat;
   private final CANReceiveMessage message = new CANReceiveMessage();
+
+  // the capacity the BFG has learned for the battery, from the most recent battery health frame
+  private double capacityAh = 0.0;
 
   /**
    * Creates a new BFG IO that reads the BFG's CAN frames.
@@ -90,18 +102,23 @@ public class BFGIOCAN implements BFGIO {
       inputs.dodAh = int16(message.data, 6) / 1000.0;
     }
 
+    // battery health: the learned capacity, which the remaining charge is a percentage of
+    if (bfg.readPacketLatest(BATTERY_HEALTH_API, message)) {
+      capacityAh = uint16(message.data, 4) / 1000.0;
+    }
+
     // state of charge: charge remaining, effective capacity, charge state, and depth of discharge
     if (bfg.readPacketTimeout(STATE_OF_CHARGE_API, message, CONNECTED_TIMEOUT_MS)) {
-      double chargeRemainingAh = uint16(message.data, 0) / 1000.0;
-      inputs.effectiveCapacityAh = uint16(message.data, 2) / 1000.0;
+      double chargeRemainingAh = int16(message.data, 0) / 1000.0;
+      inputs.effectiveCapacityAh = int16(message.data, 2) / 1000.0;
+      // like the vendordep and the manual's definition of state of charge, this is a percentage of
+      // the learned capacity, not of the effective capacity
       inputs.remainingChargePercent =
-          inputs.effectiveCapacityAh > 0.0
-              ? chargeRemainingAh / inputs.effectiveCapacityAh * 100.0
-              : 0.0;
+          capacityAh > 0.0 ? chargeRemainingAh / capacityAh * 100.0 : 0.0;
       inputs.chargeState = name(CHARGE_STATES, uint8(message.data, 4));
-      // the manual describes bytes 5-7 as "depth of discharge in Joules (Wh / 3600)"; this assumes
-      // a signed value in joules, consistent with the other energy fields
-      inputs.dodWh = int24(message.data, 5) / JOULES_PER_WATT_HOUR;
+      // the manual describes bytes 5-7 as "depth of discharge in Joules (Wh / 3600)"; they are an
+      // unsigned number of joules
+      inputs.dodWh = uint24(message.data, 5) / JOULES_PER_WATT_HOUR;
     }
   }
 
@@ -127,15 +144,16 @@ public class BFGIOCAN implements BFGIO {
 
     if (bfg.readPacketLatest(BATTERY_HEALTH_API, message)) {
       inputs.ageDays = uint32(message.data, 0) / SECONDS_PER_DAY;
-      // the manual lists capacity in bytes 4-6 and cycles in bytes 6-7, which overlap; this follows
-      // the Set Health message, which places capacity in bytes 4-5 and cycles in bytes 6-7
+      // the manual lists capacity in bytes 4-6, which overlaps the cycles in bytes 6-7; capacity is
+      // in bytes 4-5, as in the Set Health message
       inputs.capacityAh = uint16(message.data, 4) / 1000.0;
       inputs.numCycles = uint16(message.data, 6);
     }
 
+    // the manual doesn't state the units of the times; they are in milliseconds
     if (bfg.readPacketLatest(LAST_CYCLE_TIME_API, message)) {
-      inputs.cycleChargeTimeSecs = uint32(message.data, 0);
-      inputs.cycleDischargeTimeSecs = uint32(message.data, 4);
+      inputs.cycleChargeTimeSecs = uint32(message.data, 0) / MILLISECONDS_PER_SECOND;
+      inputs.cycleDischargeTimeSecs = uint32(message.data, 4) / MILLISECONDS_PER_SECOND;
     }
 
     if (bfg.readPacketLatest(LAST_CYCLE_CURRENT_API, message)) {
@@ -144,7 +162,7 @@ public class BFGIOCAN implements BFGIO {
     }
 
     if (bfg.readPacketLatest(RMS_CURRENT_API, message)) {
-      inputs.cycleRmsDischargeCurrentAmps = int32(message.data, 4) / 1000.0;
+      inputs.cycleRmsDischargeCurrentAmps = uint32(message.data, 4) / 1000.0;
     }
 
     if (bfg.readPacketLatest(LAST_CYCLE_CHARGE_API, message)) {
@@ -158,8 +176,8 @@ public class BFGIOCAN implements BFGIO {
       inputs.cycleMinDodWh = int16(message.data, 0) * JOULES_PER_ENERGY_BIT / JOULES_PER_WATT_HOUR;
       inputs.cycleMaxDodWh = int16(message.data, 2) * JOULES_PER_ENERGY_BIT / JOULES_PER_WATT_HOUR;
       inputs.cycleStartingVoltageVolts = uint16(message.data, 4) / 1000.0;
-      // the manual doesn't state the units of the design capacity; this assumes milliamp-hours,
-      // like the other capacities
+      // the manual doesn't state the units of the design capacity; they are milliamp-hours, like
+      // the other capacities
       inputs.ratedCapacityAh = uint16(message.data, 6) / 1000.0;
     }
   }
@@ -169,14 +187,14 @@ public class BFGIOCAN implements BFGIO {
     if (bfg.readPacketLatest(MATCH_DELTA_CHARGE_API, message)) {
       inputs.startingChargeAh = int16(message.data, 0) / 1000.0;
       inputs.endingChargeAh = int16(message.data, 2) / 1000.0;
-      // the manual doesn't state the units of the match duration; this assumes seconds, like the
-      // other times
-      inputs.durationSecs = uint32(message.data, 4);
+      // the manual doesn't state the units of the match duration; it is in milliseconds
+      inputs.durationSecs = uint32(message.data, 4) / MILLISECONDS_PER_SECOND;
     }
 
+    // the manual doesn't state the units of the times; they are in milliseconds
     if (bfg.readPacketLatest(MATCH_TIME_API, message)) {
-      inputs.chargeTimeSecs = uint32(message.data, 0);
-      inputs.dischargeTimeSecs = uint32(message.data, 4);
+      inputs.chargeTimeSecs = uint32(message.data, 0) / MILLISECONDS_PER_SECOND;
+      inputs.dischargeTimeSecs = uint32(message.data, 4) / MILLISECONDS_PER_SECOND;
     }
 
     if (bfg.readPacketLatest(MATCH_CURRENT_API, message)) {
@@ -185,11 +203,11 @@ public class BFGIOCAN implements BFGIO {
     }
 
     if (bfg.readPacketLatest(RMS_CURRENT_API, message)) {
-      inputs.rmsDischargeCurrentAmps = int32(message.data, 0) / 1000.0;
+      inputs.rmsDischargeCurrentAmps = uint32(message.data, 0) / 1000.0;
     }
 
     // the manual describes bytes 4-7 of this match frame as the depth of discharge "during the last
-    // cycle"; this assumes it is the depth of discharge during the last match
+    // cycle"; they are the depth of discharge during the last match
     if (bfg.readPacketLatest(MATCH_CHARGE_API, message)) {
       inputs.minVoltageVolts = uint16(message.data, 0) / 1000.0;
       inputs.maxVoltageVolts = uint16(message.data, 2) / 1000.0;
@@ -221,11 +239,6 @@ public class BFGIOCAN implements BFGIO {
 
   private static int uint24(byte[] data, int offset) {
     return uint16(data, offset) | (uint8(data, offset + 2) << 16);
-  }
-
-  private static int int24(byte[] data, int offset) {
-    // shift the sign bit (bit 23) into bit 31 and back to sign-extend the value
-    return (uint24(data, offset) << 8) >> 8;
   }
 
   private static int int32(byte[] data, int offset) {
