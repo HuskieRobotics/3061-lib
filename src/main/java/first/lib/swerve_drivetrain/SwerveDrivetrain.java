@@ -162,6 +162,17 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private Rotation2d lastAcceptedOdometryYaw = new Rotation2d();
   private int rejectedOdometrySampleCount = 0;
   private int skidCorrectedSampleCount = 0;
+  // the robot's angular velocity measured by the gyro in the last iteration; refer to
+  // computeGyroAngularVelocity
+  private double gyroAngularVelocityRadPerSec = 0.0;
+
+  // the robot-relative velocity the modules reported in the previous iteration, for calculating the
+  // robot's acceleration; refer to logAccelerationDisagreement
+  private double lastVelocityTimestamp = -1.0;
+  private double lastVxMPS = 0.0;
+  private double lastVyMPS = 0.0;
+  private static final double METERS_PER_SECOND_SQUARED_PER_G =
+      Gs.of(1.0).in(MetersPerSecondPerSecond);
 
   /*
    * The module positions most recently given to the pose estimator. While the robot is skidding
@@ -710,6 +721,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     // update odometry
     this.updateOdometry();
+    this.logAccelerationDisagreement();
 
     // give chassis speeds to odometry for public access throughout the robot
     this.odometry.updateChassisVelocities(this.getRobotRelativeVelocities());
@@ -790,6 +802,67 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
+   * Logs how much the acceleration the gyro's accelerometer measures (#185) disagrees with the
+   * acceleration the wheels report. The two disagree when the wheels don't reflect how the robot is
+   * moving: in a collision, when the robot is pushed sideways to its wheels, or when all four
+   * wheels slip together, none of which the skid ratio can detect. Nothing acts on these yet; they
+   * are logged so that a threshold for detecting collisions can be chosen from data (refer to
+   * #116).
+   *
+   * <p>The wheels' acceleration is calculated from successive snapshots of the robot-relative
+   * velocity the modules report. An accelerometer on a turning robot measures more than the change
+   * in that velocity: the robot's frame rotates, so a robot driving forward while turning left
+   * accelerates to its left. So, the acceleration is the change in the robot-relative velocity plus
+   * omega cross v: (dvx/dt - omega * vy, dvy/dt + omega * vx).
+   *
+   * <p>This assumes that the gyro's x and y axes are the robot's, which depends on the gyro's mount
+   * pose, and that the gyro is near the robot's center. A gyro away from the center also measures
+   * the acceleration of turning about the center, which shows as disagreement while the robot
+   * spins. The two also differ in timing: the module velocities are a snapshot from the end of the
+   * odometry samples, and the gyro's acceleration is its most recent update.
+   */
+  private void logAccelerationDisagreement() {
+    double[] timestamps = this.inputs.drivetrain.odometryTimestamps;
+    if (timestamps.length == 0) {
+      return;
+    }
+    double timestamp = timestamps[timestamps.length - 1];
+    double dt = timestamp - this.lastVelocityTimestamp;
+    if (this.lastVelocityTimestamp >= 0.0 && dt <= 0.0) {
+      return;
+    }
+
+    ChassisVelocities velocities = this.inputs.drivetrain.measuredChassisVelocities;
+    boolean havePrevious = this.lastVelocityTimestamp >= 0.0;
+    double lastVx = this.lastVxMPS;
+    double lastVy = this.lastVyMPS;
+    this.lastVelocityTimestamp = timestamp;
+    this.lastVxMPS = velocities.vx;
+    this.lastVyMPS = velocities.vy;
+    if (!havePrevious) {
+      return;
+    }
+
+    double omega = this.gyroAngularVelocityRadPerSec;
+    Translation2d wheel =
+        new Translation2d(
+            (velocities.vx - lastVx) / dt - omega * velocities.vy,
+            (velocities.vy - lastVy) / dt + omega * velocities.vx);
+    Translation2d gyro =
+        new Translation2d(
+                this.inputs.drivetrain.xLinearAccelG, this.inputs.drivetrain.yLinearAccelG)
+            .times(METERS_PER_SECOND_SQUARED_PER_G);
+
+    Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/WheelAccelerationMPS2", wheel);
+    Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/GyroAccelerationMPS2", gyro);
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/Collision/AccelerationDisagreementMPS2", gyro.minus(wheel).getNorm());
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/Collision/GyroAccelerationG",
+        gyro.getNorm() / METERS_PER_SECOND_SQUARED_PER_G);
+  }
+
+  /**
    * Replays the odometry samples that were captured by the hardware-specific layer since the last
    * iteration into the pose estimator. Samples that can't be trusted are rejected instead of being
    * integrated, and the wheel distances are corrected while the robot is skidding.
@@ -830,8 +903,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     // The skid ratio is derived from inputs.drivetrain.swerveMeasuredVelocities, which is a single
     // snapshot of the module velocities taken once per iteration, so it is the same for every
     // sample drained below.
+    this.gyroAngularVelocityRadPerSec = this.computeGyroAngularVelocity(sampleCount);
     boolean skidding =
-        this.computeSkidRatio(this.computeGyroAngularVelocity(sampleCount)) >= SKID_RATIO_THRESHOLD;
+        this.computeSkidRatio(this.gyroAngularVelocityRadPerSec) >= SKID_RATIO_THRESHOLD;
 
     for (int i = 0; i < sampleCount; i++) {
       if (!isOdometrySampleValid(i)) {
