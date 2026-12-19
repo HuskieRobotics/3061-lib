@@ -1,7 +1,7 @@
 package first.robot.commands;
 
+import bline.path.Path;
 import com.pathplanner.lib.commands.PathPlannerAuto;
-import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.FlippingUtil;
 import first.lib.differential_drivetrain.DifferentialDrivetrain;
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
@@ -11,6 +11,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.system.Timer;
 import org.wpilib.tunable.Selectable;
@@ -18,6 +19,8 @@ import org.wpilib.tunable.Tunables;
 import org.wpilib.util.Alert;
 
 public class AutonomousCommandsFactory {
+
+  public static String DO_NOTHING_AUTO_STR = "Do Nothing";
 
   private static AutonomousCommandsFactory autonomousCommandFactory = null;
 
@@ -54,7 +57,7 @@ public class AutonomousCommandsFactory {
 
   public void configureAutoCommands(SwerveDrivetrain drivetrain) {
     // add commands to the auto chooser
-    autoChooser.addDefault("Do Nothing", Commands.none().withName("Do Nothing"));
+    autoChooser.addDefault(DO_NOTHING_AUTO_STR, Commands.none().withName(DO_NOTHING_AUTO_STR));
 
     /************ Start Point ************
      *
@@ -64,41 +67,22 @@ public class AutonomousCommandsFactory {
 
     Command startPoint =
         Commands.runOnce(
-            () -> {
-              try {
-                drivetrain.resetPose(
-                    PathPlannerPath.fromPathFile("Start Point").getStartingDifferentialPose());
-              } catch (Exception e) {
-                pathFileMissingAlert.setText("Could not find the specified path file: Start Point");
-                pathFileMissingAlert.set(true);
-              }
-            },
-            drivetrain);
+                () -> drivetrain.resetPose(new Pose2d(3.0, 3.0, new Rotation2d())), drivetrain)
+            .withName("Start Point");
     autoChooser.add("Start Point", startPoint);
-
-    /************ Distance Test ************
-     *
-     * used for empirically determining the wheel radius
-     *
-     */
-    autoChooser.add(
-        "Distance Test Slow", createTuningAutoPath("DistanceTestSlow", true, drivetrain));
-    autoChooser.add("Distance Test Med", createTuningAutoPath("DistanceTestMed", true, drivetrain));
-    autoChooser.add(
-        "Distance Test Fast", createTuningAutoPath("DistanceTestFast", true, drivetrain));
 
     /************ Auto Tuning ************
      *
-     * useful for tuning the autonomous PID controllers
+     * useful for tuning the autonomous PID controllers for BLine
      *
      */
     autoChooser.add(
-        "Rotation Test Slow", createTuningAutoPath("RotationTestSlow", false, drivetrain));
+        "Translation Tuning", createTuningAutoPath("translationTuning", drivetrain, true));
+    autoChooser.add("Rotation Tuning", createTuningAutoPath("rotationTuning", drivetrain, true));
+    autoChooser.add("Cross Track Reset Pose", createTuningAutoPath("cte-start", drivetrain, true));
     autoChooser.add(
-        "Rotation Test Fast", createTuningAutoPath("RotationTestFast", false, drivetrain));
-
-    autoChooser.add("Oval Test Slow", createTuningAutoPath("OvalTestSlow", false, drivetrain));
-    autoChooser.add("Oval Test Fast", createTuningAutoPath("OvalTestFast", false, drivetrain));
+        "Cross Track Tuning", createTuningAutoPath("crossTrackTuning", drivetrain, false));
+    autoChooser.add("first-straight", createTuningAutoPath("first-straight", drivetrain, true));
 
     /************ Drive Velocity Tuning ************
      *
@@ -125,7 +109,7 @@ public class AutonomousCommandsFactory {
 
     /************ Drive Wheel Radius Check ************
      *
-     * useful for checking the drive wheel radius
+     * useful for checking/characterizing the drive wheel radius
      *
      */
     autoChooser.add( // start by driving slowing in a circle to align wheels
@@ -146,16 +130,7 @@ public class AutonomousCommandsFactory {
 
     Command startPoint =
         Commands.runOnce(
-            () -> {
-              try {
-                drivetrain.resetPose(
-                    PathPlannerPath.fromPathFile("Start Point").getStartingDifferentialPose());
-              } catch (Exception e) {
-                pathFileMissingAlert.setText("Could not find the specified path file: Start Point");
-                pathFileMissingAlert.set(true);
-              }
-            },
-            drivetrain);
+            () -> drivetrain.resetPose(new Pose2d(3.0, 3.0, new Rotation2d())), drivetrain);
     autoChooser.add("Start Point", startPoint);
 
     /************ Differential Auto ************
@@ -171,50 +146,53 @@ public class AutonomousCommandsFactory {
 
   private Command getDriveVelocityTuningCommand(SwerveDrivetrain drivetrain) {
     return Commands.sequence(
-        Commands.runOnce(drivetrain::disableFieldRelative, drivetrain),
-        Commands.repeatingSequence(
-            Commands.deadline(
-                Commands.waitSeconds(1.0),
-                Commands.run(() -> drivetrain.drive(2.0, 0.0, 0.0, false, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(1.0),
-                Commands.run(() -> drivetrain.drive(-0.5, 0.0, 0.0, false, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(1.0),
-                Commands.run(() -> drivetrain.drive(1.0, 0.0, 0.0, false, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(1.0),
-                Commands.run(() -> drivetrain.drive(3.0, 0.0, 0.0, false, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(2.0),
-                Commands.run(() -> drivetrain.drive(1.0, 0.0, 0.0, false, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(2.0),
-                Commands.run(() -> drivetrain.drive(-1.0, 0.0, 0.0, false, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(1.0),
-                Commands.run(() -> drivetrain.drive(-3.0, 0.0, 0.0, false, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(2.0),
-                Commands.run(() -> drivetrain.drive(-1.0, 0.0, 0.0, false, false), drivetrain))));
+            Commands.runOnce(drivetrain::disableFieldRelative, drivetrain),
+            Commands.repeatingSequence(
+                Commands.deadline(
+                    Commands.waitSeconds(1.0),
+                    Commands.run(() -> drivetrain.drive(2.0, 0.0, 0.0, false, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(1.0),
+                    Commands.run(() -> drivetrain.drive(-0.5, 0.0, 0.0, false, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(1.0),
+                    Commands.run(() -> drivetrain.drive(1.0, 0.0, 0.0, false, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(1.0),
+                    Commands.run(() -> drivetrain.drive(3.0, 0.0, 0.0, false, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(2.0),
+                    Commands.run(() -> drivetrain.drive(1.0, 0.0, 0.0, false, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(2.0),
+                    Commands.run(() -> drivetrain.drive(-1.0, 0.0, 0.0, false, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(1.0),
+                    Commands.run(() -> drivetrain.drive(-3.0, 0.0, 0.0, false, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(2.0),
+                    Commands.run(
+                        () -> drivetrain.drive(-1.0, 0.0, 0.0, false, false), drivetrain))))
+        .withName("Drive Velocity Tuning");
   }
 
   private Command getSwerveRotationTuningCommand(SwerveDrivetrain drivetrain) {
     return Commands.sequence(
-        Commands.runOnce(drivetrain::enableFieldRelative, drivetrain),
-        Commands.repeatingSequence(
-            Commands.deadline(
-                Commands.waitSeconds(0.5),
-                Commands.run(() -> drivetrain.drive(0.1, 0.1, 0.0, true, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(0.5),
-                Commands.run(() -> drivetrain.drive(-0.1, 0.1, 0.0, true, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(0.5),
-                Commands.run(() -> drivetrain.drive(-0.1, -0.1, 0.0, true, false), drivetrain)),
-            Commands.deadline(
-                Commands.waitSeconds(0.5),
-                Commands.run(() -> drivetrain.drive(0.1, -0.1, 0.0, true, false), drivetrain))));
+            Commands.runOnce(drivetrain::enableFieldRelative, drivetrain),
+            Commands.repeatingSequence(
+                Commands.deadline(
+                    Commands.waitSeconds(0.5),
+                    Commands.run(() -> drivetrain.drive(0.1, 0.1, 0.0, true, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(0.5),
+                    Commands.run(() -> drivetrain.drive(-0.1, 0.1, 0.0, true, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(0.5),
+                    Commands.run(() -> drivetrain.drive(-0.1, -0.1, 0.0, true, false), drivetrain)),
+                Commands.deadline(
+                    Commands.waitSeconds(0.5),
+                    Commands.run(() -> drivetrain.drive(0.1, -0.1, 0.0, true, false), drivetrain))))
+        .withName("Swerve Rotation Tuning");
   }
 
   private Command getDriveWheelRadiusCharacterizationCommand(SwerveDrivetrain drivetrain) {
@@ -230,11 +208,20 @@ public class AutonomousCommandsFactory {
   }
 
   private Command createTuningAutoPath(
-      String autoName, boolean measureDistance, SwerveDrivetrain drivetrain) {
+      String autoName, SwerveDrivetrain drivetrain, boolean resetPose) {
+    Path path = new Path(autoName);
+    Command resetPathCommand =
+        resetPose
+            ? Commands.runOnce(() -> drivetrain.resetPose(path.getStartPose()))
+            : Commands.none();
     return Commands.sequence(
-        Commands.runOnce(drivetrain::captureInitialConditions),
-        new PathPlannerAuto(autoName),
-        Commands.runOnce(() -> drivetrain.captureFinalConditions(autoName, measureDistance)));
+            Commands.runOnce(drivetrain::captureInitialConditions),
+            resetPathCommand,
+            Commands.runOnce(
+                () ->
+                    drivetrain.pointWheelsAt(path.getInitialModuleDirection(drivetrain::getPose))),
+            drivetrain.getPathBuilder().build(path))
+        .withName(autoName);
   }
 
   private boolean fallenBehindPath() {
