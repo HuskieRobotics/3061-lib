@@ -8,10 +8,11 @@ import static first.lib.swerve_drivetrain.SwerveDrivetrainConstants.*;
 import static first.robot.Constants.*;
 import static org.wpilib.units.Units.*;
 
+import bline.commands.FollowPathV2;
+import bline.following.DriveType;
 import com.ctre.phoenix6.SignalLogger;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
-import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.DriveFeedforwards;
 import first.lib.RobotConfig;
 import first.lib.leds.LEDs;
@@ -27,7 +28,6 @@ import first.lib.util.SwerveRobotOdometry;
 import first.lib.util.SysIdRoutineChooser;
 import first.robot.Constants;
 import first.robot.Field2d;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
@@ -92,6 +92,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
       new LoggedTunableNumber("AutoDrive/TurnKi", RobotConfig.getInstance().getAutoTurnKI());
   private final LoggedTunableNumber autoTurnKd =
       new LoggedTunableNumber("AutoDrive/TurnKd", RobotConfig.getInstance().getAutoTurnKD());
+  private final LoggedTunableNumber autoCrossTrackKp =
+      new LoggedTunableNumber(
+          "AutoDrive/CrossTrackKp", RobotConfig.getInstance().getAutoCrossTrackKP());
 
   private final LoggedTunableNumber slowModeMultiplierTuneable =
       new LoggedTunableNumber(
@@ -111,6 +114,13 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
       new PIDController(autoDriveKp.get(), autoDriveKi.get(), autoDriveKd.get());
   private final PIDController autoThetaController =
       new PIDController(autoTurnKp.get(), autoTurnKi.get(), autoTurnKd.get());
+  private final PIDController autoCrossTrackController =
+      new PIDController(
+          autoCrossTrackKp.get(),
+          RobotConfig.getInstance().getAutoCrossTrackKI(),
+          RobotConfig.getInstance().getAutoCrossTrackKD());
+
+  private FollowPathV2.Builder pathBuilder;
 
   private boolean isFieldRelative = true;
   private boolean isTranslationSlowMode = false;
@@ -336,8 +346,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         this::resetPose, // Method to reset odometry (will be called if your auto has a starting
         // pose)
         this::getRobotRelativeVelocities, // ChassisVelocities supplier. MUST BE ROBOT RELATIVE
-        this::applyRobotVelocities, // Method that will drive the robot given ROBOT RELATIVE
-        // ChassisVelocities
+        this::applyRobotVelocitiesWithFeedForwards, // Method that will drive the robot given ROBOT
+        // RELATIVE ChassisVelocities
         new PPHolonomicDriveController( // HolonomicPathFollowerConfig, this should likely live in
             // your Constants class
             new com.pathplanner.lib.config.PIDConstants(
@@ -352,6 +362,21 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         this::shouldFlipAutoPath,
         this // Reference to this subsystem to set requirements
         );
+
+    // BLine uses progress-based (formerly t-ratio-based) translation handoffs, which are configured
+    // by the default_handoff_mode in deploy/autos/config.json rather than here
+    this.pathBuilder =
+        new FollowPathV2.Builder(
+                DriveType.SWERVE,
+                this,
+                this::getPose,
+                this::resetPose,
+                this::getRobotRelativeVelocities,
+                this::applyRobotVelocities,
+                autoXController, // for translation
+                autoThetaController, // for rotation
+                autoCrossTrackController) // for cross-track
+            .withDefaultShouldFlip();
 
     this.odometry = new SwerveRobotOdometry();
     RobotOdometry.setInstance(this.odometry);
@@ -389,7 +414,24 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * @param chassisVelocities the robot-relative velocities of the robot
    * @param feedforwards the feed forward forces to apply
    */
-  public void applyRobotVelocities(
+  public void applyRobotVelocities(ChassisVelocities chassisVelocities) {
+
+    // always calculate whenever we are driving so that we maintain a history of recent values
+    this.xFilter.calculate(chassisVelocities.vx);
+    this.yFilter.calculate(chassisVelocities.vy);
+    this.thetaFilter.calculate(chassisVelocities.omega);
+
+    this.io.applyRobotSpeeds(chassisVelocities, false);
+  }
+
+  /**
+   * Applies the specified robot-relative velocities to the drivetrain along with the specified feed
+   * forward forces.
+   *
+   * @param chassisVelocities the robot-relative velocities of the robot
+   * @param feedforwards the feed forward forces to apply
+   */
+  public void applyRobotVelocitiesWithFeedForwards(
       ChassisVelocities chassisVelocities, DriveFeedforwards feedforwards) {
 
     // always calculate whenever we are driving so that we maintain a history of recent values
@@ -402,6 +444,15 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         feedforwards.robotRelativeForcesX(),
         feedforwards.robotRelativeForcesY(),
         false);
+  }
+
+  public void pointWheelsAt(Rotation2d angle) {
+    // always calculate whenever we are driving so that we maintain a history of recent values
+    this.xFilter.calculate(0.0);
+    this.yFilter.calculate(0.0);
+    this.thetaFilter.calculate(0.0);
+
+    this.io.pointWheelsAt(angle);
   }
 
   /**
@@ -420,6 +471,10 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         Rotation2d.fromRadians(Units.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
         this.integratedModulePositions,
         zeroedPose);
+  }
+
+  public FollowPathV2.Builder getPathBuilder() {
+    return this.pathBuilder;
   }
 
   /**
@@ -772,6 +827,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         autoTurnKp,
         autoTurnKi,
         autoTurnKd);
+    LoggedTunableNumber.ifChanged(
+        hashCode(), pid -> autoCrossTrackController.setP(pid[0]), autoCrossTrackKp);
 
     LoggedTunableNumber.ifChanged(
         hashCode(),
@@ -1386,39 +1443,6 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   public void captureInitialConditions() {
     for (int i = 0; i < this.inputs.swerve.length; i++) {
       this.initialDistance[i] = inputs.drivetrain.swerveModulePositions[i].distance;
-    }
-  }
-
-  /**
-   * Captures the final positions of the drive wheels and the final pose of the robot. This method
-   * is intended to be invoked at the end of an autonomous path to measure the distance traveled by
-   * the robot and the final pose of the robot. It logs the difference between the pose and the
-   * final target pose of the specified autonomous path. If also logs the distance traveled by the
-   * robot during the autonomous path.
-   *
-   * @param autoName the name of the autonomous path
-   * @param measureDistance true to measure the distance traveled by the robot; false otherwise
-   */
-  public void captureFinalConditions(String autoName, boolean measureDistance) {
-    try {
-      List<Pose2d> pathPoses = PathPlannerPath.fromPathFile(autoName).getPathPoses();
-      Pose2d targetPose = pathPoses.get(pathPoses.size() - 1);
-      Logger.recordOutput(SUBSYSTEM_NAME + "/AutoPoseDiff", targetPose.minus(this.customPose));
-
-      if (measureDistance) {
-        double distance = 0.0;
-        for (int i = 0; i < this.inputs.swerve.length; i++) {
-          distance +=
-              Math.abs(
-                  inputs.drivetrain.swerveModulePositions[i].distance - this.initialDistance[i]);
-        }
-
-        distance /= this.inputs.swerve.length;
-        Logger.recordOutput(SUBSYSTEM_NAME + "/AutoDistanceDiff", distance, Meters);
-      }
-    } catch (Exception e) {
-      pathFileMissingAlert.setText("Could not find the specified path file: " + autoName);
-      pathFileMissingAlert.set(true);
     }
   }
 

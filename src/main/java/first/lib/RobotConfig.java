@@ -420,32 +420,47 @@ public abstract class RobotConfig {
   }
 
   /**
-   * Returns the the proportional constant for the PID controller for translational motion when
-   * following autonomous paths. Defaults to 0.
+   * Returns the proportional constant for the translation PID controller used when following
+   * autonomous paths with either PathPlanner or BLine. Defaults to 0.
    *
-   * @return the proportional constant for the PID controller for translational motion when
-   *     following autonomous paths
+   * <p>PathPlanner and BLine use the translation gains differently, so tune them for the one the
+   * robot uses:
+   *
+   * <ul>
+   *   <li>PathPlanner applies them to the robot's x and y position errors (meters) from the
+   *       trajectory's target pose to correct the trajectory's velocity (meters per second).
+   *   <li>BLine applies them to the distance remaining along the path (meters) to determine the
+   *       robot's speed (meters per second); there is no trajectory velocity to correct.
+   * </ul>
+   *
+   * <p>When tuning mode is enabled, changes to the translation gains affect BLine but not
+   * PathPlanner, which is configured once at startup.
+   *
+   * @return the proportional constant for the translation PID controller used when following
+   *     autonomous paths
    */
   public double getAutoDriveKP() {
     return 0.0;
   }
 
   /**
-   * Returns the integral constant for the PID controller for translational motion when following
-   * autonomous paths. Defaults to 0.
+   * Returns the integral constant for the translation PID controller used when following autonomous
+   * paths with either PathPlanner or BLine. See {@link #getAutoDriveKP()} for how each uses the
+   * translation gains. Defaults to 0.
    *
-   * @return the integral constant for the PID controller for translational motion when following
-   *     autonomous paths
+   * @return the integral constant for the translation PID controller used when following autonomous
+   *     paths
    */
   public double getAutoDriveKI() {
     return 0.0;
   }
 
   /**
-   * Returns the derivative constant for the PID controller for translational motion when following
-   * autonomous paths. Defaults to 0.
+   * Returns the derivative constant for the translation PID controller used when following
+   * autonomous paths with either PathPlanner or BLine. See {@link #getAutoDriveKP()} for how each
+   * uses the translation gains. Defaults to 0.
    *
-   * @return the derivative constant for the PID controller for translational motion when following
+   * @return the derivative constant for the translation PID controller used when following
    *     autonomous paths
    */
   public double getAutoDriveKD() {
@@ -453,10 +468,23 @@ public abstract class RobotConfig {
   }
 
   /**
-   * Returns the proportional constant for the PID controller for rotational motion when following
-   * autonomous paths. Defaults to 0.
+   * Returns the proportional constant for the rotation PID controller used when following
+   * autonomous paths with either PathPlanner or BLine. Defaults to 0.
    *
-   * @return the proportional constant for the PID controller for rotational motion when following
+   * <p>Both apply the rotation gains to the robot's heading error (radians) to determine a
+   * rotational velocity (radians per second), but they use it differently, so tune them for the one
+   * the robot uses:
+   *
+   * <ul>
+   *   <li>PathPlanner adds it to the trajectory's rotational velocity as a correction.
+   *   <li>BLine uses it as the robot's rotational velocity while turning toward the path's rotation
+   *       targets; there is no trajectory velocity to correct.
+   * </ul>
+   *
+   * <p>When tuning mode is enabled, changes to the rotation gains affect BLine but not PathPlanner,
+   * which is configured once at startup.
+   *
+   * @return the proportional constant for the rotation PID controller used when following
    *     autonomous paths
    */
   public double getAutoTurnKP() {
@@ -464,24 +492,62 @@ public abstract class RobotConfig {
   }
 
   /**
-   * Returns the integral constant for the PID controller for rotational motion when following
-   * autonomous paths. Defaults to 0.
+   * Returns the integral constant for the rotation PID controller used when following autonomous
+   * paths with either PathPlanner or BLine. See {@link #getAutoTurnKP()} for how each uses the
+   * rotation gains. Defaults to 0.
    *
-   * @return the integral constant for the PID controller for rotational motion when following
-   *     autonomous paths
+   * @return the integral constant for the rotation PID controller used when following autonomous
+   *     paths
    */
   public double getAutoTurnKI() {
     return 0.0;
   }
 
   /**
-   * Returns the derivative constant for the PID controller for rotational motion when following
-   * autonomous paths. Defaults to 0.
+   * Returns the derivative constant for the rotation PID controller used when following autonomous
+   * paths with either PathPlanner or BLine. See {@link #getAutoTurnKP()} for how each uses the
+   * rotation gains. Defaults to 0.
    *
-   * @return the derivative constant for the PID controller for rotational motion when following
-   *     autonomous paths
+   * @return the derivative constant for the rotation PID controller used when following autonomous
+   *     paths
    */
   public double getAutoTurnKD() {
+    return 0.0;
+  }
+
+  /**
+   * Returns the proportional constant for the BLine cross-track PID controller, which keeps the
+   * robot on the line between the waypoints of a BLine path while following it. The controller's
+   * input is the robot's perpendicular distance from that line, in meters; its output is a velocity
+   * back toward the line, in meters per second. Not used by PathPlanner. Defaults to 0.
+   *
+   * @return the proportional constant for the BLine cross-track PID controller
+   */
+  public double getAutoCrossTrackKP() {
+    return 0.0;
+  }
+
+  /**
+   * Returns the integral constant for the BLine cross-track PID controller, which keeps the robot
+   * on the line between the waypoints of a BLine path while following it. The controller's input is
+   * the robot's perpendicular distance from that line, in meters; its output is a velocity back
+   * toward the line, in meters per second. Not used by PathPlanner. Defaults to 0.
+   *
+   * @return the integral constant for the BLine cross-track PID controller
+   */
+  public double getAutoCrossTrackKI() {
+    return 0.0;
+  }
+
+  /**
+   * Returns the derivative constant for the BLine cross-track PID controller, which keeps the robot
+   * on the line between the waypoints of a BLine path while following it. The controller's input is
+   * the robot's perpendicular distance from that line, in meters; its output is a velocity back
+   * toward the line, in meters per second. Not used by PathPlanner. Defaults to 0.
+   *
+   * @return the derivative constant for the BLine cross-track PID controller
+   */
+  public double getAutoCrossTrackKD() {
     return 0.0;
   }
 

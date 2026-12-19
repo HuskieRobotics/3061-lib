@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "project_id": "workspace-07751836-fba1-4549-affd-6c1ea497ae7f",
+  "display_name": "autos",
+  "editor_config": {
+    "gui": {
+      "robot": {
+        "length_meters": 0.8,
+        "width_meters": 0.8
+      },
+      "protrusions": {
+        "enabled": false,
+        "distance_meters": 0,
+        "side": "none",
+        "default_state": "",
+        "show_on_event_keys": [],
+        "hide_on_event_keys": []
+      }
+    },
+    "kinematic_constraints": {
+      "default_auto_velocity_velocity_safety_factor": 1,
+      "default_auto_velocity_acceleration_safety_factor": 1,
+      "default_auto_velocity_merge_tolerance_meters_per_sec": 0.3
+    }
+  },
+  "paths": [
+    {
+      "path_id": "path-2fb307cf-b780-409b-abdf-88fd3e6a8db5",
+      "display_name": "advancedTuning",
+      "file_name": "advancedTuning.json"
+    },
+    {
+      "path_id": "path-9bf5e30a-480f-408d-8b81-f52cf12bf56f",
+      "display_name": "crossTrackTuning",
+      "file_name": "crossTrackTuning.json"
+    },
+    {
+      "path_id": "path-e36d6651-d58b-41e1-b8dd-3741df6bb24e",
+      "display_name": "cte-start",
+      "file_name": "cte-start.json"
+    },
+    {
+      "path_id": "path-10718a0f-1748-4fd6-8e3c-e5d82b7d7eb4",
+      "display_name": "first-straight",
+      "file_name": "first-straight.json"
+    },
+    {
+      "path_id": "path-8fff44ce-90c0-4d5b-b054-503e824a34a5",
+      "display_name": "rotationTuning",
+      "file_name": "rotationTuning.json"
+    },
+    {
+      "path_id": "path-5cbf8ccd-384f-422a-9345-72670d5c292f",
+      "display_name": "tad",
+      "file_name": "tad.json"
+    },
+    {
+      "path_id": "path-438c2a79-da4a-4701-8be1-22e576e39dba",
+      "display_name": "translationTuning",
+      "file_name": "translationTuning.json"
+    }
+  ],
+  "path_groups": [],
+  "linked_targets": []
+}

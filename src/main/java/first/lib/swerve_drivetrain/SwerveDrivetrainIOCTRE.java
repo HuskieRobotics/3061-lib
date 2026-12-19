@@ -337,6 +337,10 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   private SwerveRequest.PointWheelsAt pointRequest = new SwerveRequest.PointWheelsAt();
   private SwerveRequest.ApplyRobotVelocity applyRobotVelocityRequest =
       new SwerveRequest.ApplyRobotVelocity();
+  // a request's fields persist between uses, so applying velocities without feedforwards needs its
+  // own request; otherwise, the last wheel force feedforwards applied would continue to be applied
+  private SwerveRequest.ApplyRobotVelocity applyRobotVelocityWithoutFeedforwardsRequest =
+      new SwerveRequest.ApplyRobotVelocity();
 
   /* Swerve requests to apply during SysId characterization */
   private final SwerveRequest.SysIdSwerveTranslation translationCharacterizationVolts =
@@ -967,6 +971,28 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
               .withVelocityX(xVelocityMPS)
               .withVelocityY(yVelocityMPS)
               .withRotationalRate(rotationalVelocityRadiansPerSecond));
+    }
+  }
+
+  @Override
+  public void applyRobotSpeeds(ChassisVelocities velocities, boolean isOpenLoop) {
+
+    this.targetChassisVelocities = velocities.discretize(Constants.LOOP_PERIOD_SECS);
+
+    if (isOpenLoop) {
+      this.setControl(
+          this.applyRobotVelocityWithoutFeedforwardsRequest
+              .withDriveRequestType(SwerveModule.DriveRequestType.OpenLoopVoltage)
+              .withSteerRequestType(SwerveModule.SteerRequestType.MotionMagicExpo)
+              .withVelocity(this.targetChassisVelocities)
+              .withCenterOfRotation(this.centerOfRotation));
+    } else {
+      this.setControl(
+          this.applyRobotVelocityWithoutFeedforwardsRequest
+              .withDriveRequestType(SwerveModule.DriveRequestType.Velocity)
+              .withSteerRequestType(SwerveModule.SteerRequestType.MotionMagicExpo)
+              .withVelocity(this.targetChassisVelocities)
+              .withCenterOfRotation(this.centerOfRotation));
     }
   }
 
