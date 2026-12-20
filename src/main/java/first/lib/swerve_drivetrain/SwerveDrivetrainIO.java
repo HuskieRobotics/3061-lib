@@ -89,6 +89,14 @@ public interface SwerveDrivetrainIO {
     double zLinearAccelG = 0.0;
     boolean gyroConnected = false;
 
+    // acceleration measured by SystemCore's onboard IMU along its own axes, which includes gravity,
+    // for comparing with the gyro's when measuring impacts. WPILib documents these in m/s², but
+    // AdvantageKit labels the same values (/SystemStats/IMU/AccelRaw) in g; the drivetrain's use of
+    // them doesn't depend on which.
+    double systemCoreAccelX = 0.0;
+    double systemCoreAccelY = 0.0;
+    double systemCoreAccelZ = 0.0;
+
     Pose2d customPose = new Pose2d();
 
     double odometryPeriod;

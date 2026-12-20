@@ -42,6 +42,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.hardware.imu.OnboardIMU;
+import org.wpilib.hardware.imu.OnboardIMU.MountOrientation;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
@@ -379,6 +381,12 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   private StatusSignal<Double> yGravityStatusSignal;
   private StatusSignal<Double> zGravityStatusSignal;
   private final Debouncer connectedDebouncer = new Debouncer(0.5);
+
+  // SystemCore's onboard IMU. The mount orientation given here only selects which of the IMU's yaw
+  // and angle readings OnboardIMU returns; its acceleration, the only reading used, is always along
+  // the IMU's own axes. How SystemCore is actually mounted still decides which of those axes is
+  // vertical, which is why HorizontalAccelerationEstimator finds the vertical from the readings.
+  private final OnboardIMU systemCoreIMU = new OnboardIMU(MountOrientation.FLAT);
 
   private TorqueCurrentFOC driveCurrentRequest = new TorqueCurrentFOC(0);
 
@@ -732,6 +740,10 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     inputs.drivetrain.xLinearAccelG = inputs.drivetrain.xAccelG - inputs.drivetrain.xGravityG;
     inputs.drivetrain.yLinearAccelG = inputs.drivetrain.yAccelG - inputs.drivetrain.yGravityG;
     inputs.drivetrain.zLinearAccelG = inputs.drivetrain.zAccelG - inputs.drivetrain.zGravityG;
+
+    inputs.drivetrain.systemCoreAccelX = this.systemCoreIMU.getAccelX();
+    inputs.drivetrain.systemCoreAccelY = this.systemCoreIMU.getAccelY();
+    inputs.drivetrain.systemCoreAccelZ = this.systemCoreIMU.getAccelZ();
 
     inputs.drivetrain.customPose = state.Pose;
 

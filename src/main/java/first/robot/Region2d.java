@@ -37,10 +37,12 @@ public class Region2d {
   }
 
   /**
-   * Log the bounding rectangle of the region and the transition points to neighboring regions.
-   * These can be visualized using AdvantageScope to confirm that the regions are properly defined.
+   * Returns the vertices of the region, with the first vertex repeated at the end to close the
+   * loop, which AdvantageScope draws as the region's outline.
+   *
+   * @return the vertices of the region as poses, with the first repeated at the end
    */
-  public void logPoints(String nameForLog) {
+  public Pose2d[] getOutline() {
     // iterate through all the points in the Path2D and create a list of Pose2d objects
     ArrayList<Pose2d> poses = new ArrayList<>();
     PathIterator iterator = this.shape.getPathIterator(null);
@@ -57,8 +59,15 @@ public class Region2d {
       // add the first point again at the end to close the loop when visualizing
       poses.add(poses.get(0));
     }
+    return poses.toArray(Pose2d[]::new);
+  }
 
-    Logger.recordOutput("Region2d/" + nameForLog, poses.toArray(Pose2d[]::new));
+  /**
+   * Log the bounding rectangle of the region and the transition points to neighboring regions.
+   * These can be visualized using AdvantageScope to confirm that the regions are properly defined.
+   */
+  public void logPoints(String nameForLog) {
+    Logger.recordOutput("Region2d/" + nameForLog, this.getOutline());
 
     // log the bounding rectangle of the region
     Rectangle2D rect = this.shape.getBounds2D();

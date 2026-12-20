@@ -164,6 +164,11 @@ public class RobotContainer {
       visualization = new RobotVisualization(elevator);
     }
 
+    // the field's zones are where the drivetrain estimates the robot to be
+    if (swerveDrivetrain != null) {
+      FieldZones.getInstance().setPoseSupplier(swerveDrivetrain::getPose);
+    }
+
     updateOI();
 
     // register autonomous commands
@@ -349,6 +354,23 @@ public class RobotContainer {
    */
   private void constructField() {
     Field2d.getInstance().setRegions(new Region2d[] {});
+
+    // FIXME: add this season's zones, for a blue-alliance robot, so that commands and subsystems
+    // can ask whether the robot is in a zone and where the robot is during a match is logged (refer
+    // to FieldZones). Add the zones that divide the field without overlapping first. For example:
+    //
+    // FieldZones zones = FieldZones.getInstance();
+    // // a zone that belongs to an alliance: always the robot's own alliance zone
+    // zones.addZone("AllianceZone", rectangle(-1.0, -1.0, 4.0, 9.0));
+    // // a zone at both ends of the field: every region given is at the blue alliance's end, and
+    // // each one is also flipped to the red alliance's end. So, this one Trench zone covers four
+    // // trenches: the two given, on either side of the field at the blue alliance's end, and their
+    // // flipped copies at the red alliance's end.
+    // zones.addZoneAtBothEnds(
+    //     "Trench", rectangle(3.0, 6.8, 6.0, 8.1), rectangle(3.0, -0.1, 6.0, 1.2));
+    //
+    // where rectangle(minX, minY, maxX, maxY) creates a Region2d from the rectangle's corners.
+    // Then, for example, a subsystem can check FieldZones.getInstance().isInZone("Trench").
   }
 
   /**
@@ -448,6 +470,9 @@ public class RobotContainer {
   public void periodic() {
     // add robot-wide periodic code here
     visualization.update();
+
+    // after everything that asks about the field's zones, log which zones the robot is in
+    FieldZones.getInstance().update();
   }
 
   public void autonomousInit() {
