@@ -443,6 +443,20 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
           steerStatorCurrent,
           steerSupplyCurrent,
           steerTemp);
+
+      // In tuning mode, the SysId routines need each motor's position, velocity, and output
+      // (voltage or torque current) in the hoot log; exempt them from CAN bus utilization
+      // optimization. The positions and velocities that the odometry thread uses remain at the
+      // odometry frequency.
+      if (TUNING_MODE) {
+        for (TalonFX motor : new TalonFX[] {module.getDriveMotor(), module.getSteerMotor()}) {
+          Phoenix6Util.exemptFromOptimization(
+              motor.getPosition(),
+              motor.getVelocity(),
+              motor.getMotorVoltage(),
+              motor.getTorqueCurrent());
+        }
+      }
     }
 
     private void updateSwerveModuleInputs(SwerveIOInputs inputs) {

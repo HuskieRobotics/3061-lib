@@ -58,7 +58,8 @@ public class ManipulatorIOTalonFX implements ManipulatorIO {
 
     // To improve performance, subsystems register all their signals with Phoenix6Util. All signals
     // on the entire CAN bus will be refreshed at the same time by Phoenix6Util; so, there is no
-    // need to refresh any StatusSignals in this class.
+    // need to refresh any StatusSignals in this class. Registering the signals also exempts them
+    // from CAN bus utilization optimization, which slows every other signal to 4 Hz.
     Phoenix6Util.registerSignals(
         manipulatorMotor.getNetwork(),
         manipulatorMotorStatorCurrent,

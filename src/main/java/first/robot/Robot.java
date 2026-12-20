@@ -223,6 +223,11 @@ public class Robot extends LoggedRobot {
     // and put our autonomous chooser on the dashboard.
     robotContainer = new RobotContainer();
 
+    // Slow the Phoenix devices' status signals that the code doesn't use to reduce CAN bus
+    // utilization. This must follow the creation of every subsystem, which creates the devices and
+    // exempts the signals that the code uses.
+    Phoenix6Util.optimizeBusUtilization();
+
     // create the CANivore bus object
     this.canivoreBus = RobotConfig.getInstance().getCANBus();
 

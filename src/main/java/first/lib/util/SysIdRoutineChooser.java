@@ -1,5 +1,7 @@
 package first.lib.util;
 
+import static first.robot.Constants.TUNING_MODE;
+
 import java.util.HashMap;
 import java.util.Map;
 import org.wpilib.command2.Command;
@@ -8,12 +10,18 @@ import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.command2.sysid.SysIdRoutine.Direction;
 import org.wpilib.tunable.Selectable;
 import org.wpilib.tunable.Tunables;
+import org.wpilib.util.Alert;
 
 /**
  * Singleton class to manage SysId routines for dynamic and quasistatic testing. Each subsystem that
  * needs to be characterized registers its SysId routines with this class. It uses a
  * LoggedDashboardChooser to allow users to select the desired subsystem's SysId routine from the
  * dashboard.
+ *
+ * <p>SysId routines should only be run in tuning mode. SysId analyzes the signals in the hoot log,
+ * and, outside of tuning mode, CAN bus utilization optimization slows the signals that the code
+ * doesn't read to 4 Hz (refer to {@link first.lib.Phoenix6Util#optimizeBusUtilization()}). An alert
+ * is raised if a routine is run outside of tuning mode.
  */
 public class SysIdRoutineChooser {
 
@@ -29,6 +37,12 @@ public class SysIdRoutineChooser {
   private Command quasistaticBackwardSelectorCommand = null;
 
   private final Selectable<Integer> sysIdChooser = new Selectable<>();
+
+  private final Alert notTuningModeAlert =
+      new Alert(
+          "SysIdNotTuningMode",
+          "SysId routine run without tuning mode; some signals are logged at only 4 Hz.",
+          Alert.Level.MEDIUM);
 
   private SysIdRoutineChooser() {}
 
@@ -48,7 +62,8 @@ public class SysIdRoutineChooser {
   public Command getDynamicForward() {
     if (dynamicForwardSelectorCommand == null) {
       dynamicForwardSelectorCommand =
-          new SelectCommand<>(this.dynamicForwardRoutines, sysIdChooser::getSelected);
+          alertIfNotTuningMode(
+              new SelectCommand<>(this.dynamicForwardRoutines, sysIdChooser::getSelected));
     }
     return dynamicForwardSelectorCommand;
   }
@@ -56,7 +71,8 @@ public class SysIdRoutineChooser {
   public Command getDynamicReverse() {
     if (dynamicBackupSelectorCommand == null) {
       dynamicBackupSelectorCommand =
-          new SelectCommand<>(this.dynamicReverseRoutines, sysIdChooser::getSelected);
+          alertIfNotTuningMode(
+              new SelectCommand<>(this.dynamicReverseRoutines, sysIdChooser::getSelected));
     }
 
     return dynamicBackupSelectorCommand;
@@ -65,7 +81,8 @@ public class SysIdRoutineChooser {
   public Command getQuasistaticForward() {
     if (quasistaticForwardSelectorCommand == null) {
       quasistaticForwardSelectorCommand =
-          new SelectCommand<>(this.quasistaticForwardRoutines, sysIdChooser::getSelected);
+          alertIfNotTuningMode(
+              new SelectCommand<>(this.quasistaticForwardRoutines, sysIdChooser::getSelected));
     }
 
     return quasistaticForwardSelectorCommand;
@@ -74,8 +91,13 @@ public class SysIdRoutineChooser {
   public Command getQuasistaticReverse() {
     if (quasistaticBackwardSelectorCommand == null) {
       quasistaticBackwardSelectorCommand =
-          new SelectCommand<>(this.quasistaticReverseRoutines, sysIdChooser::getSelected);
+          alertIfNotTuningMode(
+              new SelectCommand<>(this.quasistaticReverseRoutines, sysIdChooser::getSelected));
     }
     return quasistaticBackwardSelectorCommand;
+  }
+
+  private Command alertIfNotTuningMode(Command routine) {
+    return TUNING_MODE ? routine : routine.beforeStarting(() -> notTuningModeAlert.set(true));
   }
 }

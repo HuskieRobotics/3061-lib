@@ -18,10 +18,16 @@ import com.ctre.phoenix6.configs.CANrangeConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
+import com.ctre.phoenix6.hardware.ParentDevice;
 import com.ctre.phoenix6.hardware.TalonFX;
+import first.robot.Constants;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.wpilib.util.Alert;
 
@@ -387,6 +393,9 @@ public class Phoenix6Util {
    * Registers a set of signals for synchronized refresh. The registered signals are refreshed
    * together, in one batch per CAN bus, by {@link #refreshAll()}.
    *
+   * <p>Since the registered signals are read every robot loop, they are also exempted from {@link
+   * #optimizeBusUtilization()} via {@link #exemptFromOptimization(BaseStatusSignal...)}.
+   *
    * @param canBus the CAN bus of the devices that the signals are from (e.g., {@code
    *     motor.getNetwork()})
    * @param signals the signals to register
@@ -401,6 +410,8 @@ public class Phoenix6Util {
               return new StatusSignalCollection();
             })
         .addSignals(signals);
+
+    exemptFromOptimization(signals);
   }
 
   /** Refreshes all registered signals, one batch per CAN bus. */
@@ -411,6 +422,82 @@ public class Phoenix6Util {
           "failed to refresh signals on CAN bus " + getBusName(entry.getKey()) + ":",
           refreshAlertsByBus.get(entry.getKey()));
     }
+  }
+
+  // a signal that is read every robot loop must be updated at least this often to not be stale
+  private static final double LOOP_FREQUENCY_HZ = 1.0 / Constants.LOOP_PERIOD_SECS;
+
+  // the devices whose status signals are optimized by optimizeBusUtilization
+  private static final Set<ParentDevice> devices = new LinkedHashSet<>();
+
+  /**
+   * Exempts the specified signals from {@link #optimizeBusUtilization()} and ensures that each is
+   * updated at least once per robot loop. Each signal's update frequency is explicitly set to the
+   * greater of its current update frequency and the robot loop's frequency. Therefore, a signal's
+   * update frequency is never reduced (e.g., the signals that CTRE's swerve drivetrain updates at
+   * the odometry frequency remain at that frequency).
+   *
+   * <p>Signals registered via {@link #registerSignals(CANBus, BaseStatusSignal...)} are exempted
+   * automatically. Exempt any other signal that must stay at its full rate: one that is read
+   * without being registered, one that another device uses (e.g., the position and velocity of a
+   * CANcoder fused with a TalonFX, or the output signal of a leader that a TalonFX follows), or one
+   * that is analyzed from the hoot log (e.g., for SysId).
+   *
+   * @param signals the signals to exempt
+   */
+  public static void exemptFromOptimization(BaseStatusSignal... signals) {
+    exemptFromOptimization(LOOP_FREQUENCY_HZ, signals);
+  }
+
+  /**
+   * Exempts the specified signals from {@link #optimizeBusUtilization()} and ensures that each is
+   * updated at least at the specified frequency. Each signal's update frequency is explicitly set
+   * to the greater of its current update frequency and the specified frequency.
+   *
+   * @param minimumFrequencyHz the minimum update frequency of each signal, in Hz
+   * @param signals the signals to exempt
+   */
+  public static void exemptFromOptimization(
+      double minimumFrequencyHz, BaseStatusSignal... signals) {
+    // group the signals by their update frequency to set each group's frequency in a single call
+    Map<Double, List<BaseStatusSignal>> signalsByFrequency = new HashMap<>();
+    for (BaseStatusSignal signal : signals) {
+      double frequencyHz = Math.max(signal.getAppliedUpdateFrequency(), minimumFrequencyHz);
+      signalsByFrequency.computeIfAbsent(frequencyHz, f -> new ArrayList<>()).add(signal);
+    }
+    for (Map.Entry<Double, List<BaseStatusSignal>> entry : signalsByFrequency.entrySet()) {
+      BaseStatusSignal.setUpdateFrequencyForAll(entry.getKey(), entry.getValue());
+    }
+  }
+
+  /**
+   * Registers a device whose status signals will be optimized by {@link #optimizeBusUtilization()}.
+   * {@link first.lib.subsystem.FaultReporter} registers each Phoenix device that is registered with
+   * it; so, subsystems don't need to invoke this method directly.
+   *
+   * @param device the device to register
+   */
+  public static void registerDevice(ParentDevice device) {
+    devices.add(device);
+  }
+
+  /**
+   * Reduces the CAN bus utilization of every registered device by slowing each of its status
+   * signals that hasn't been exempted from optimization to 4 Hz, the default that CTRE chose so
+   * that the signals are still recorded in hoot logs. Without optimization, Phoenix devices on a
+   * CAN FD bus (e.g., a CANivore) send every status signal at 100 Hz, whether or not it is used.
+   * Invoke this method once, after every subsystem has been created.
+   *
+   * <p>A device keeps its optimized update frequencies until it is power-cycled. Not optimizing
+   * (e.g., in tuning mode) would therefore leave a device optimized by previously deployed code.
+   * Instead, this method always optimizes; subsystems exempt the signals that they need in tuning
+   * mode (e.g., the closed-loop reference and error, and the signals that SysId analyzes).
+   */
+  public static void optimizeBusUtilization() {
+    checkError(
+        ParentDevice.optimizeBusUtilizationForAll(devices.toArray(new ParentDevice[0])),
+        "failed to optimize CAN bus utilization:",
+        new Alert("optimizeBusUtilization", "", Alert.Level.HIGH));
   }
 
   private static String getBusName(CANBus canBus) {
