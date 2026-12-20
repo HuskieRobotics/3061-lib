@@ -9,7 +9,6 @@ import first.lib.util.LoggedTunableNumber;
 import first.lib.util.RobotOdometry;
 import first.lib.util.SysIdRoutineChooser;
 import first.lib.vision.Vision;
-import first.robot.Constants;
 import first.robot.operator_interface.OperatorInterface;
 import first.robot.subsystems.arm.Arm;
 import first.robot.subsystems.elevator.Elevator;
@@ -20,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -158,19 +158,20 @@ public class CrossSubsystemsCommandsFactory {
   }
 
   private static void registerSysIdCommands(OperatorInterface oi) {
-    // Only register the SysId bindings in tuning mode. Outside of tuning mode, a SysId routine
-    // shouldn't be accidentally triggered during a match. In addition, SysId analyzes the signals
-    // in the hoot log, and only in tuning mode are those signals exempt from CAN bus utilization
-    // optimization, which would otherwise slow some of them to 4 Hz.
-    if (!Constants.TUNING_MODE) {
-      return;
-    }
-
-    oi.getSysIdDynamicForward().whileTrue(SysIdRoutineChooser.getInstance().getDynamicForward());
-    oi.getSysIdDynamicReverse().whileTrue(SysIdRoutineChooser.getInstance().getDynamicReverse());
+    // The SysId routine is selected as a utility opmode on the Driver Station; so, the SysId
+    // buttons only work in utility mode, which is never used in a match. The routines are only
+    // listed in tuning mode (refer to SysIdRoutineChooser).
+    oi.getSysIdDynamicForward()
+        .and(RobotState::isUtility)
+        .whileTrue(SysIdRoutineChooser.getInstance().getDynamicForward());
+    oi.getSysIdDynamicReverse()
+        .and(RobotState::isUtility)
+        .whileTrue(SysIdRoutineChooser.getInstance().getDynamicReverse());
     oi.getSysIdQuasistaticForward()
+        .and(RobotState::isUtility)
         .whileTrue(SysIdRoutineChooser.getInstance().getQuasistaticForward());
     oi.getSysIdQuasistaticReverse()
+        .and(RobotState::isUtility)
         .whileTrue(SysIdRoutineChooser.getInstance().getQuasistaticReverse());
   }
 

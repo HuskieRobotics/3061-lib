@@ -106,8 +106,8 @@ public class Shooter extends SubsystemBase {
 
     populateShootingMap();
 
-    // Register this subsystem's SysId routine with the SysIdRoutineChooser. This allows
-    // the routine to be selected and executed from the dashboard.
+    // Register this subsystem's SysId routine with the SysIdRoutineChooser. This lists the
+    // routine as a utility opmode on the Driver Station.
     SysIdRoutineChooser.getInstance()
         .addOption("Shooter Wheel Top Current", shooterWheelTopSysIdRoutine);
     SysIdRoutineChooser.getInstance()

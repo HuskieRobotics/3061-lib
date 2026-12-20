@@ -13,6 +13,7 @@ import first.lib.Phoenix6Util;
 import first.lib.RobotConfig;
 import first.lib.leds.LEDs;
 import first.lib.util.LoggedTracer;
+import first.lib.util.OpModeCommands;
 import first.lib.util.SystemTimeValidReader;
 import first.robot.Constants.Mode;
 import first.robot.commands.AutonomousCommandsFactory;
@@ -29,9 +30,11 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.framework.IterativeRobotBase;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.AllianceStationID;
+import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.net.WebServer;
 import org.wpilib.networktables.NetworkTableInstance;
@@ -219,14 +222,19 @@ public class Robot extends LoggedRobot {
       }
     }
 
-    // Instantiate our RobotContainer. This will perform all our button bindings,
-    // and put our autonomous chooser on the dashboard.
+    // Instantiate our RobotContainer. This will perform all our button bindings, and add the autos
+    // and the tuning and characterization routines as opmodes.
     robotContainer = new RobotContainer();
 
     // Slow the Phoenix devices' status signals that the code doesn't use to reduce CAN bus
     // utilization. This must follow the creation of every subsystem, which creates the devices and
     // exempts the signals that the code uses.
     Phoenix6Util.optimizeBusUtilization();
+
+    // List a single teleop opmode so that the Driver Station has one to select; teleop doesn't
+    // depend on which teleop opmode is selected. Then, show all the opmodes on the Driver Station.
+    RobotState.addOpMode(RobotMode.TELEOPERATED, "Teleop");
+    RobotState.publishOpModes();
 
     // create the CANivore bus object
     this.canivoreBus = RobotConfig.getInstance().getCANBus();
@@ -321,11 +329,13 @@ public class Robot extends LoggedRobot {
     // check if the alliance color has changed based on the FMS data
     robotContainer.checkAllianceColor();
 
-    // get the auto command and, if the default is selected, then do solid red leds
-    if (AutonomousCommandsFactory.getInstance()
-        .getAutonomousCommand()
-        .getName()
-        .equals(AutonomousCommandsFactory.DO_NOTHING_AUTO_STR)) {
+    // if no auto is selected, then do solid red leds; the Driver Station reports the selected auto
+    // only while it is set to autonomous (as it is before a match)
+    if (RobotState.isAutonomous()
+        && AutonomousCommandsFactory.getInstance()
+            .getAutonomousCommand()
+            .getName()
+            .equals(AutonomousCommandsFactory.DO_NOTHING_AUTO_STR)) {
       LEDs.getInstance().requestState(LEDs.States.NO_AUTO_SELECTED);
       noAutoSelectedAlert.set(true);
     } else {
@@ -368,6 +378,20 @@ public class Robot extends LoggedRobot {
     }
 
     robotContainer.teleopInit();
+  }
+
+  /**
+   * This method is invoked at the start of utility mode. It schedules the tuning or
+   * characterization routine selected as a utility opmode on the Driver Station. Disabling the
+   * robot stops the routine. SysId routines aren't scheduled here; they run while their buttons are
+   * held.
+   */
+  @Override
+  public void utilityInit() {
+    Command routine = OpModeCommands.getSelected(RobotMode.UTILITY);
+    if (routine != null) {
+      CommandScheduler.getInstance().schedule(routine);
+    }
   }
 
   /** This method is invoked periodically in simulation. */

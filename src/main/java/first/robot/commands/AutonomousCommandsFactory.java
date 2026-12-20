@@ -5,17 +5,17 @@ import com.pathplanner.lib.commands.PathPlannerAuto;
 import com.pathplanner.lib.util.FlippingUtil;
 import first.lib.differential_drivetrain.DifferentialDrivetrain;
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
+import first.lib.util.OpModeCommands;
 import first.lib.util.RobotOdometry;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
+import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.system.Timer;
-import org.wpilib.tunable.Selectable;
-import org.wpilib.tunable.Tunables;
 import org.wpilib.util.Alert;
 
 public class AutonomousCommandsFactory {
@@ -24,8 +24,11 @@ public class AutonomousCommandsFactory {
 
   private static AutonomousCommandsFactory autonomousCommandFactory = null;
 
-  // use AdvantageKit's LoggedDashboardChooser instead of SendableChooser to ensure accurate logging
-  private final Selectable<Command> autoChooser = new Selectable<>();
+  // groups under which the Driver Station lists the tuning and characterization utility opmodes
+  private static final String PATH_TUNING = "Path Tuning";
+  private static final String DRIVETRAIN_TUNING = "Drivetrain Tuning";
+
+  private final Command doNothing = Commands.none().withName(DO_NOTHING_AUTO_STR);
 
   private final Alert pathFileMissingAlert =
       new Alert("autoPathFileMissing", "Could not find the specified path file.", Alert.Level.HIGH);
@@ -51,13 +54,24 @@ public class AutonomousCommandsFactory {
     currentTargetPose = new Pose2d();
   }
 
+  /**
+   * Returns the command for the auto selected on the Driver Station. The Driver Station reports the
+   * selected auto only while it is set to autonomous (as it is before a match).
+   *
+   * @return the selected auto's command, or the Do Nothing command if no auto is selected
+   */
   public Command getAutonomousCommand() {
-    return autoChooser.getSelected();
+    Command selected = OpModeCommands.getSelected(RobotMode.AUTONOMOUS);
+    return selected != null ? selected : doNothing;
   }
 
   public void configureAutoCommands(SwerveDrivetrain drivetrain) {
-    // add commands to the auto chooser
-    autoChooser.addDefault(DO_NOTHING_AUTO_STR, Commands.none().withName(DO_NOTHING_AUTO_STR));
+    // add each auto as an autonomous opmode on the Driver Station
+    OpModeCommands.add(RobotMode.AUTONOMOUS, DO_NOTHING_AUTO_STR, doNothing);
+
+    // The setup, tuning, and characterization routines below are utility opmodes rather than autos,
+    // so that only autos are listed for autonomous. Select one on the Driver Station and enable in
+    // utility mode to run it; disable to stop it.
 
     /************ Start Point ************
      *
@@ -69,41 +83,69 @@ public class AutonomousCommandsFactory {
         Commands.runOnce(
                 () -> drivetrain.resetPose(new Pose2d(3.0, 3.0, new Rotation2d())), drivetrain)
             .withName("Start Point");
-    autoChooser.add("Start Point", startPoint);
+    OpModeCommands.add(RobotMode.UTILITY, "Start Point", startPoint);
 
     /************ Auto Tuning ************
      *
      * useful for tuning the autonomous PID controllers for BLine
      *
      */
-    autoChooser.add(
-        "Translation Tuning", createTuningAutoPath("translationTuning", drivetrain, true));
-    autoChooser.add("Rotation Tuning", createTuningAutoPath("rotationTuning", drivetrain, true));
-    autoChooser.add("Cross Track Reset Pose", createTuningAutoPath("cte-start", drivetrain, true));
-    autoChooser.add(
-        "Cross Track Tuning", createTuningAutoPath("crossTrackTuning", drivetrain, false));
-    autoChooser.add("first-straight", createTuningAutoPath("first-straight", drivetrain, true));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        PATH_TUNING,
+        "Translation Tuning",
+        createTuningAutoPath("translationTuning", drivetrain, true));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        PATH_TUNING,
+        "Rotation Tuning",
+        createTuningAutoPath("rotationTuning", drivetrain, true));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        PATH_TUNING,
+        "Cross Track Reset Pose",
+        createTuningAutoPath("cte-start", drivetrain, true));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        PATH_TUNING,
+        "Cross Track Tuning",
+        createTuningAutoPath("crossTrackTuning", drivetrain, false));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        PATH_TUNING,
+        "first-straight",
+        createTuningAutoPath("first-straight", drivetrain, true));
 
     /************ Drive Velocity Tuning ************
      *
      * useful for tuning the drive velocity PID controller
      *
      */
-    autoChooser.add("Drive Velocity Tuning", this.getDriveVelocityTuningCommand(drivetrain));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        DRIVETRAIN_TUNING,
+        "Drive Velocity Tuning",
+        this.getDriveVelocityTuningCommand(drivetrain));
 
     /************ Swerve Rotation Tuning ************
      *
      * useful for tuning the swerve module rotation PID controller
      *
      */
-    autoChooser.add("Swerve Rotation Tuning", this.getSwerveRotationTuningCommand(drivetrain));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        DRIVETRAIN_TUNING,
+        "Swerve Rotation Tuning",
+        this.getSwerveRotationTuningCommand(drivetrain));
 
     /************ Drive Wheel Radius Characterization ************
      *
      * useful for characterizing the drive wheel Radius
      *
      */
-    autoChooser.add( // start by driving slowing in a circle to align wheels
+    OpModeCommands.add( // start by driving slowing in a circle to align wheels
+        RobotMode.UTILITY,
+        DRIVETRAIN_TUNING,
         "Drive Wheel Radius Characterization",
         this.getDriveWheelRadiusCharacterizationCommand(drivetrain));
 
@@ -112,15 +154,16 @@ public class AutonomousCommandsFactory {
      * useful for checking/characterizing the drive wheel radius
      *
      */
-    autoChooser.add( // start by driving slowing in a circle to align wheels
-        "Drive Wheel Radius Check", this.getDriveWheelRadiusCheckCommand(drivetrain));
-
-    Tunables.publish("Auto Routine", autoChooser);
+    OpModeCommands.add( // start by driving slowing in a circle to align wheels
+        RobotMode.UTILITY,
+        DRIVETRAIN_TUNING,
+        "Drive Wheel Radius Check",
+        this.getDriveWheelRadiusCheckCommand(drivetrain));
   }
 
   public void configureAutoCommands(DifferentialDrivetrain drivetrain) {
-    // add commands to the auto chooser
-    autoChooser.addDefault("Do Nothing", Commands.none().withName("Do Nothing"));
+    // add each auto as an autonomous opmode on the Driver Station
+    OpModeCommands.add(RobotMode.AUTONOMOUS, DO_NOTHING_AUTO_STR, doNothing);
 
     /************ Start Point ************
      *
@@ -131,7 +174,8 @@ public class AutonomousCommandsFactory {
     Command startPoint =
         Commands.runOnce(
             () -> drivetrain.resetPose(new Pose2d(3.0, 3.0, new Rotation2d())), drivetrain);
-    autoChooser.add("Start Point", startPoint);
+    // a utility opmode rather than an auto, so that only autos are listed for autonomous
+    OpModeCommands.add(RobotMode.UTILITY, "Start Point", startPoint);
 
     /************ Differential Auto ************
      *
@@ -139,9 +183,8 @@ public class AutonomousCommandsFactory {
      *
      */
 
-    autoChooser.add("Differential Example", new PathPlannerAuto("Differential Auto"));
-
-    Tunables.publish("Auto Routine", autoChooser);
+    OpModeCommands.add(
+        RobotMode.AUTONOMOUS, "Differential Example", new PathPlannerAuto("Differential Auto"));
   }
 
   private Command getDriveVelocityTuningCommand(SwerveDrivetrain drivetrain) {
