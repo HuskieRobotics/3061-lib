@@ -118,11 +118,14 @@ public class ElevatorIOTalonFX implements ElevatorIO {
 
     // To improve performance, subsystems register all their signals with Phoenix6Util. All signals
     // on the entire CAN bus will be refreshed at the same time by Phoenix6Util; so, there is no
-    // need to refresh any StatusSignals in this class.
+    // need to refresh any StatusSignals in this class. Registering the signals also exempts them
+    // from CAN bus utilization optimization, which slows every other signal to 4 Hz.
     Phoenix6Util.registerSignals(
         elevatorMotorLead.getNetwork(),
         leadStatorCurrent,
         followerStatorCurrent,
+        // the follower copies this signal, since the lead motor's control requests use voltage
+        // output; it must remain registered (or otherwise exempted from optimization)
         leadVoltageSupplied,
         followerVoltageSupplied,
         leadSupplyCurrent,
@@ -131,6 +134,14 @@ public class ElevatorIOTalonFX implements ElevatorIO {
         elevatorLeadTempStatusSignal,
         elevatorFollowerTempStatusSignal,
         elevatorVelocityStatusSignal);
+
+    // In tuning mode, updateInputs reads the closed-loop reference and error; exempt them from
+    // optimization. The SysId routine's signals (position, velocity, and voltage) are registered
+    // above.
+    if (Constants.TUNING_MODE) {
+      Phoenix6Util.exemptFromOptimization(
+          elevatorMotorLead.getClosedLoopReference(), elevatorMotorLead.getClosedLoopError());
+    }
 
     leadPositionRequest = new DynamicMotionMagicExpoVoltage(0, kVExpo.get(), kAExpo.get());
     leadVoltageRequest = new VoltageOut(0);

@@ -140,7 +140,8 @@ public class ShooterIOTalonFX implements ShooterIO {
 
     // To improve performance, subsystems register all their signals with Phoenix6Util. All signals
     // on the entire CAN bus will be refreshed at the same time by Phoenix6Util; so, there is no
-    // need to refresh any StatusSignals in this class.
+    // need to refresh any StatusSignals in this class. Registering the signals also exempts them
+    // from CAN bus utilization optimization, which slows every other signal to 4 Hz.
     Phoenix6Util.registerSignals(
         shootMotorTop.getNetwork(),
         shootMotorTopVelocityStatusSignal,
@@ -156,6 +157,21 @@ public class ShooterIOTalonFX implements ShooterIO {
         gamePieceDistanceStatusSignal,
         gamePieceSignalStrengthStatusSignal,
         gamePieceDetectedStatusSignal);
+
+    // In tuning mode, updateInputs reads the closed-loop reference and error, and the SysId
+    // routines need each motor's position, velocity, and torque current in the hoot log; exempt
+    // those not registered above. The closed-loop signals' frequencies can be set here, before a
+    // velocity control request: the update frequency is set for the frame that contains a signal,
+    // and one frame carries both the position and velocity variants of the reference and error.
+    if (Constants.TUNING_MODE) {
+      for (TalonFX motor : new TalonFX[] {shootMotorTop, shootMotorBottom}) {
+        Phoenix6Util.exemptFromOptimization(
+            motor.getClosedLoopReference(),
+            motor.getClosedLoopError(),
+            motor.getPosition(),
+            motor.getTorqueCurrent());
+      }
+    }
 
     configShootMotor(shootMotorTop, SHOOT_TOP_INVERTED, true, topMotorConfigAlert);
     configShootMotor(shootMotorBottom, SHOOT_BOTTOM_INVERTED, false, bottomMotorConfigAlert);

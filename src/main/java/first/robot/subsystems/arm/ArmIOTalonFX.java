@@ -94,7 +94,8 @@ public class ArmIOTalonFX implements ArmIO {
 
     // To improve performance, subsystems register all their signals with Phoenix6Util. All signals
     // on the entire CAN bus will be refreshed at the same time by Phoenix6Util; so, there is no
-    // need to refresh any StatusSignals in this class.
+    // need to refresh any StatusSignals in this class. Registering the signals also exempts them
+    // from CAN bus utilization optimization, which slows every other signal to 4 Hz.
     Phoenix6Util.registerSignals(
         angleMotor.getNetwork(),
         angleMotorPositionStatusSignal,
@@ -102,6 +103,19 @@ public class ArmIOTalonFX implements ArmIO {
         angleMotorSupplyCurrentStatusSignal,
         angleMotorTemperatureStatusSignal,
         angleMotorVoltageStatusSignal);
+
+    // The TalonFX fuses the CANcoder's position and velocity, which this class doesn't read; so,
+    // exempt them from optimization, which would otherwise starve the TalonFX of updates.
+    Phoenix6Util.exemptFromOptimization(angleEncoder.getPosition(), angleEncoder.getVelocity());
+
+    // In tuning mode, updateInputs reads the closed-loop reference and error, and the SysId routine
+    // needs the position, velocity, and voltage in the hoot log; exempt those not registered above.
+    if (Constants.TUNING_MODE) {
+      Phoenix6Util.exemptFromOptimization(
+          angleMotor.getClosedLoopReference(),
+          angleMotor.getClosedLoopError(),
+          angleMotor.getVelocity());
+    }
 
     configAngleMotor(angleMotor, angleEncoder);
 

@@ -9,6 +9,7 @@ import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.Pigeon2;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.revrobotics.spark.SparkMax;
+import first.lib.Phoenix6Util;
 import first.lib.energy.EnergyMonitor;
 import first.lib.subsystem.selfcheck.*;
 import first.robot.Constants;
@@ -32,6 +33,9 @@ import org.wpilib.util.Alert;
  * the registerSystemCheck method. Hardware-specific classes can register their devices via the
  * registerHardware method. All faults are reported via the Alert class. The result of system checks
  * are published to NetworkTables under the "SystemStatus/[subsystemName]" key.
+ *
+ * <p>Each registered Phoenix device is also registered with {@link Phoenix6Util}, which optimizes
+ * its CAN bus utilization (refer to {@link Phoenix6Util#optimizeBusUtilization()}).
  *
  * <p>For each registered subsystem, the following keys are published under
  * "SystemStatus/[subsystemName]": <br>
@@ -295,6 +299,8 @@ public class FaultReporter {
     subsystemFaults.hardware.add(new SelfCheckingPhoenixMotor(label, phoenixMotor));
     subsystemsFaults.put(subsystemName, subsystemFaults);
 
+    Phoenix6Util.registerDevice(phoenixMotor);
+
     EnergyMonitor.getInstance().registerMotor(energyGroup, phoenixMotor);
 
     // The following is the recommended workaround from CTRE to ensure that the CANivore has been
@@ -364,6 +370,8 @@ public class FaultReporter {
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingPigeon2(label, pigeon2));
     subsystemsFaults.put(subsystemName, subsystemFaults);
+
+    Phoenix6Util.registerDevice(pigeon2);
   }
 
   /**
@@ -380,6 +388,8 @@ public class FaultReporter {
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingCANCoder(label, canCoder));
     subsystemsFaults.put(subsystemName, subsystemFaults);
+
+    Phoenix6Util.registerDevice(canCoder);
   }
 
   /**
@@ -396,6 +406,8 @@ public class FaultReporter {
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingCANRange(label, canRange));
     subsystemsFaults.put(subsystemName, subsystemFaults);
+
+    Phoenix6Util.registerDevice(canRange);
   }
 
   /**
