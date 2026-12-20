@@ -39,6 +39,9 @@ public class FieldConstants {
   // Field dimensions
   public static final double fieldLength = AprilTagLayoutType.OFFICIAL.getLayout().getFieldLength();
   public static final double fieldWidth = AprilTagLayoutType.OFFICIAL.getLayout().getFieldWidth();
+  // FIXME: set this season's symmetry, which is how poses are flipped from one alliance's end of
+  // the field to the other's (refer to FieldFlipping). 2026's field was flipped rotationally.
+  public static final FieldFlipping.Symmetry fieldSymmetry = FieldFlipping.Symmetry.ROTATIONAL;
 
   /**
    * Officially defined and relevant vertical lines found on the field (defined by X-axis offset)

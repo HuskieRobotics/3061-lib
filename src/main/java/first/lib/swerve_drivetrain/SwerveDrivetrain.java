@@ -172,6 +172,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private Rotation2d lastAcceptedOdometryYaw = new Rotation2d();
   private int rejectedOdometrySampleCount = 0;
   private int skidCorrectedSampleCount = 0;
+  // the distance the robot has driven since the robot code started, which only increases, so that
+  // the distance driven in a match is the increase over the match
+  private double distanceMeters = 0.0;
   // the robot's angular velocity measured by the gyro in the last iteration; refer to
   // computeGyroAngularVelocity
   private double gyroAngularVelocityRadPerSec = 0.0;
@@ -183,6 +186,29 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private double lastVyMPS = 0.0;
   private static final double METERS_PER_SECOND_SQUARED_PER_G =
       Gs.of(1.0).in(MetersPerSecondPerSecond);
+
+  /*
+   * Impacts; refer to logImpacts. The drivetrain can accelerate the robot horizontally only as hard
+   * as the lesser of the wheels' grip and the drive motors' force allow. SDS's MK5 spike grip tread
+   * grips carpet with a coefficient of friction of about 2.25 (Spectrum 3847's tilt-table test), so
+   * the motors are the limit: at the 60 A slip current (SwerveConstants.DRIVE_PEAK_CURRENT_LIMIT),
+   * four Kraken X60s at the MK5n R2 ratio accelerate Savanna (62 kg) at about 0.94 g. So more than
+   * IMPACT_THRESHOLD_G must come from outside the robot: a collision, a wall, or a field element. If
+   * the slip current is raised past about 96 A, the drivetrain alone could reach the threshold.
+   * An impact ends when the acceleration falls below IMPACT_END_G, which keeps a single, ringing
+   * impact from being counted more than once.
+   */
+  private static final double IMPACT_THRESHOLD_G = 1.5;
+  private static final double IMPACT_END_G = 1.0;
+  // the Pigeon 2 reports each axis of acceleration from -2 g to just under 2 g
+  private static final double PIGEON_ACCELEROMETER_LIMIT_G = 1.999;
+  private final ImpactDetector pigeonImpactDetector =
+      new ImpactDetector(IMPACT_THRESHOLD_G, IMPACT_END_G);
+  // SystemCore's onboard IMU measures impacts too, to compare with the Pigeon's
+  private final HorizontalAccelerationEstimator systemCoreHorizontalAcceleration =
+      new HorizontalAccelerationEstimator();
+  private final ImpactDetector systemCoreImpactDetector =
+      new ImpactDetector(IMPACT_THRESHOLD_G, IMPACT_END_G);
 
   /*
    * The module positions most recently given to the pose estimator. While the robot is skidding
@@ -777,6 +803,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     // update odometry
     this.updateOdometry();
     this.logAccelerationDisagreement();
+    this.logImpacts();
 
     // give chassis speeds to odometry for public access throughout the robot
     this.odometry.updateChassisVelocities(this.getRobotRelativeVelocities());
@@ -793,19 +820,20 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     Logger.recordOutput(SUBSYSTEM_NAME + "/FieldRelative", this.getFieldRelative());
 
+    // the robot's speed as a plain number, so that its mean and maximum per match can be measured
+    // from the log without decoding the chassis velocities struct
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/SpeedMPS",
+        Math.hypot(
+            inputs.drivetrain.measuredChassisVelocities.vx,
+            inputs.drivetrain.measuredChassisVelocities.vy));
+
     if (ENABLE_EXTRA_LOGGING) {
       Logger.recordOutput(
           SUBSYSTEM_NAME + "/FRPose",
           pose.transformBy(
               new Transform2d(
                   RobotConfig.getInstance().getFrontRightCornerPosition(), new Rotation2d())));
-
-      Logger.recordOutput(
-          SUBSYSTEM_NAME + "/Speed",
-          Math.hypot(
-              inputs.drivetrain.measuredChassisVelocities.vx,
-              inputs.drivetrain.measuredChassisVelocities.vy),
-          MetersPerSecond);
     }
 
     // update the brake mode based on the robot's velocity and state (enabled/disabled)
@@ -920,6 +948,79 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
+   * Counts impacts and logs how hard each one was, so that the forces on the robot can be compared
+   * from match to match and season to season, and related to the failures that follow them. An
+   * impact is horizontal acceleration that the drivetrain couldn't have produced on its own; refer
+   * to IMPACT_THRESHOLD_G.
+   *
+   * <p>Two sensors measure impacts, until testing shows which is better: the Pigeon, and
+   * SystemCore's onboard IMU. Each one's entries are under Collision/Pigeon/ or
+   * Collision/SystemCoreIMU/:
+   *
+   * <ul>
+   *   <li>HorizontalAccelG: the robot's horizontal acceleration.
+   *   <li>ImpactCount: the number of impacts since the robot code started, which only increases.
+   *   <li>ImpactPeakG: 0, except in the iteration in which an impact ends, when it is the largest
+   *       horizontal acceleration measured during that impact. The number of impacts harder than
+   *       any threshold is then the number of times this rises above it.
+   * </ul>
+   *
+   * <p>Also:
+   *
+   * <ul>
+   *   <li>Collision/Pigeon/AccelerometerSaturated: true while any axis of the Pigeon's
+   *       accelerometer is at the limit of its range (2 g). The robot's acceleration is then at
+   *       least what was measured, but how much more is unknown, so the peak of an impact that
+   *       saturates the accelerometer is only a lower bound. SystemCore's IMU's range isn't
+   *       documented, so it has no such entry.
+   *   <li>Collision/SystemCoreIMU/OneG: the size of 1 g in the units SystemCore's IMU reports, as
+   *       measured while the robot was disabled: about 9.81 if it reports m/s², or about 1 if it
+   *       reports g. Refer to HorizontalAccelerationEstimator, which takes the vertical direction
+   *       from the same readings, since SystemCore's mounting isn't known either.
+   * </ul>
+   *
+   * <p>Each sensor's acceleration is read once per iteration, while an impact may last only a few
+   * hundredths of a second. So, the peaks are the largest accelerations sampled during an impact,
+   * which may be less than the actual peaks.
+   */
+  private void logImpacts() {
+    double pigeonG =
+        Math.hypot(this.inputs.drivetrain.xLinearAccelG, this.inputs.drivetrain.yLinearAccelG);
+    this.logImpacts("Pigeon", pigeonG, this.pigeonImpactDetector);
+    boolean saturated =
+        Math.abs(this.inputs.drivetrain.xAccelG) >= PIGEON_ACCELEROMETER_LIMIT_G
+            || Math.abs(this.inputs.drivetrain.yAccelG) >= PIGEON_ACCELEROMETER_LIMIT_G
+            || Math.abs(this.inputs.drivetrain.zAccelG) >= PIGEON_ACCELEROMETER_LIMIT_G;
+    Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/Pigeon/AccelerometerSaturated", saturated);
+
+    double systemCoreG =
+        this.systemCoreHorizontalAcceleration.update(
+            this.inputs.drivetrain.systemCoreAccelX,
+            this.inputs.drivetrain.systemCoreAccelY,
+            this.inputs.drivetrain.systemCoreAccelZ,
+            RobotBase.isEnabled());
+    this.logImpacts("SystemCoreIMU", systemCoreG, this.systemCoreImpactDetector);
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/Collision/SystemCoreIMU/OneG",
+        this.systemCoreHorizontalAcceleration.getOneG());
+  }
+
+  /**
+   * Detects impacts in one sensor's horizontal acceleration and logs them; refer to logImpacts().
+   *
+   * @param sensor the sensor's name, used in its entries' names
+   * @param horizontalG the robot's horizontal acceleration measured by the sensor (g)
+   * @param impactDetector the sensor's impact detector
+   */
+  private void logImpacts(String sensor, double horizontalG, ImpactDetector impactDetector) {
+    double endedImpactPeakG = impactDetector.update(horizontalG);
+    String prefix = SUBSYSTEM_NAME + "/Collision/" + sensor + "/";
+    Logger.recordOutput(prefix + "HorizontalAccelG", horizontalG);
+    Logger.recordOutput(prefix + "ImpactCount", impactDetector.getCount());
+    Logger.recordOutput(prefix + "ImpactPeakG", endedImpactPeakG);
+  }
+
+  /**
    * Replays the odometry samples that were captured by the hardware-specific layer since the last
    * iteration into the pose estimator. Samples that can't be trusted are rejected instead of being
    * integrated, and the wheel distances are corrected while the robot is skidding.
@@ -981,6 +1082,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     Logger.recordOutput(
         SUBSYSTEM_NAME + "/RejectedOdometrySampleCount", this.rejectedOdometrySampleCount);
+
+    Logger.recordOutput(SUBSYSTEM_NAME + "/DistanceMeters", this.distanceMeters);
   }
 
   /**
@@ -1181,10 +1284,19 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
           inputs.drivetrain.odometryContinuousYawDeg[sampleIndex];
     }
 
+    Translation2d previousTranslation = this.odometry.getOdometryPose().getTranslation();
     this.odometry.updateWithTime(
         inputs.drivetrain.odometryTimestamps[sampleIndex],
         inputs.drivetrain.odometryYawPositions[sampleIndex],
         this.integratedModulePositions);
+
+    // Measure distance from the wheel-and-gyro odometry rather than the estimated pose, so that
+    // vision corrections and pose resets don't count as driving. The first sample only seeds the
+    // baselines, so any change in pose it causes isn't driving either.
+    if (!firstSample) {
+      this.distanceMeters +=
+          this.odometry.getOdometryPose().getTranslation().getDistance(previousTranslation);
+    }
   }
 
   /**
