@@ -79,7 +79,15 @@ public class OISelector {
       }
     }
 
-    if (Constants.getRobot() == RobotType.ROBOT_SIMBOT
+    if (Constants.getRobot() == RobotType.ROBOT_SIMBOT && xBoxPort != null) {
+      // In simulation, use an Xbox controller if one is connected. The simulation numbers its axes
+      // and buttons as the new Driver Station does, not as the NI Driver Station, which the robot
+      // uses, does. This is chosen by robot type, not by whether the code is simulated, because
+      // replaying a robot's log needs the robot's layout.
+      noOperatorInterfaceWarning.set(false);
+      nonCompetitionOperatorInterfaceWarning.set(false);
+      return new SingleHandheldOI(xBoxPort, true);
+    } else if (Constants.getRobot() == RobotType.ROBOT_SIMBOT
         || Constants.getRobot() == RobotType.ROBOT_XRP
         || Constants.getRobot() == RobotType.ROBOT_VISION_TEST_PLATFORM
         || Constants.getRobot() == RobotType.ROBOT_NORTHSTAR_TEST_PLATFORM) {

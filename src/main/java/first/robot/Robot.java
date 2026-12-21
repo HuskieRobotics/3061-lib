@@ -231,8 +231,9 @@ public class Robot extends LoggedRobot {
     // exempts the signals that the code uses.
     Phoenix6Util.optimizeBusUtilization();
 
-    // List a single teleop opmode so that the Driver Station has one to select; teleop doesn't
-    // depend on which teleop opmode is selected. Then, show all the opmodes on the Driver Station.
+    // List a single teleop opmode so that the Driver Station has one to select; it won't enable the
+    // robot until an opmode is selected for the mode. Teleop doesn't depend on which teleop opmode
+    // is selected. Then, show all the opmodes on the Driver Station.
     RobotState.addOpMode(RobotMode.TELEOPERATED, "Teleop");
     RobotState.publishOpModes();
 
@@ -383,8 +384,8 @@ public class Robot extends LoggedRobot {
   /**
    * This method is invoked at the start of utility mode. It schedules the tuning or
    * characterization routine selected as a utility opmode on the Driver Station. Disabling the
-   * robot stops the routine. SysId routines aren't scheduled here; they run while their buttons are
-   * held.
+   * robot stops the routine. Selecting another routine while enabled doesn't start it; disable and
+   * enable again. SysId routines aren't scheduled here; they run while their buttons are held.
    */
   @Override
   public void utilityInit() {
