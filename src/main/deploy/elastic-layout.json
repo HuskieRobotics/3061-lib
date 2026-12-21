@@ -63,19 +63,6 @@
             }
           },
           {
-            "title": "Auto Routine",
-            "x": 512.0,
-            "y": 0.0,
-            "width": 432.0,
-            "height": 256.0,
-            "type": "Dropdown Chooser",
-            "properties": {
-              "topic": "/Tunables/Auto Routine",
-              "period": 0.06,
-              "sort_options": false
-            }
-          },
-          {
             "title": "Alerts",
             "x": 0.0,
             "y": 0.0,
@@ -106,19 +93,6 @@
               "topic": "/Tuning/operatorDashboard/Enable Vision",
               "period": 0.06,
               "data_type": "boolean"
-            }
-          },
-          {
-            "title": "SysId Selection",
-            "x": 64.0,
-            "y": 192.0,
-            "width": 240.0,
-            "height": 128.0,
-            "type": "Dropdown Chooser",
-            "properties": {
-              "topic": "/Tunables/SysId Selection",
-              "period": 0.06,
-              "sort_options": false
             }
           }
         ]
