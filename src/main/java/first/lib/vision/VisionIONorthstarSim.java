@@ -265,7 +265,17 @@ public class VisionIONorthstarSim extends VisionIONorthstar {
   }
 
   @Override
+  protected void startTimeSyncServer() {
+    // the simulated camera's frames are stamped with the robot's time, so there's nothing to sync
+  }
+
+  @Override
   protected boolean isConnected() {
+    return true;
+  }
+
+  @Override
+  protected boolean isTimeSynced() {
     return true;
   }
 

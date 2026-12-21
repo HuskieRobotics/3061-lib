@@ -16,6 +16,13 @@ public interface VisionIO {
   public static class VisionIOInputs {
     boolean connected = false;
     boolean receivingFrames = false;
+    // false if the coprocessor reports that its clock isn't synced to the robot's, in which case
+    // its timestamps may be off by tens of milliseconds; only Northstar reports this (PhotonCamera
+    // raises its own alert)
+    boolean timeSynced = true;
+    // how far off NetworkTables' sync of the coprocessor's clock to the robot's is, as the
+    // coprocessor last measured it; only Northstar reports this
+    double timeSyncCorrectionSecs = 0.0;
     PoseObservation[] poseObservations = new PoseObservation[0];
     double cpuPower = 0.0;
     double gpuPower = 0.0;
@@ -47,8 +54,7 @@ public interface VisionIO {
       long tagsSeenBitMap,
       int numTags,
       double averageTagDistance,
-      PoseObservationType type,
-      double originalTimestamp) {}
+      PoseObservationType type) {}
 
   public enum PoseObservationType {
     SINGLE_TAG,

@@ -17,6 +17,7 @@ import first.robot.Constants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.photonvision.timesync.TimeSyncSingleton;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.fields.Field;
 import org.wpilib.framework.RobotBase;
@@ -43,6 +44,8 @@ public class VisionIONorthstar implements VisionIO {
   private final DoubleArraySubscriber powerMetricsSubscriber;
   private final IntegerSubscriber fpsAprilTagsSubscriber;
   private final IntegerSubscriber fpsObjDetectSubscriber;
+  private final BooleanSubscriber timeSyncedSubscriber;
+  private final DoubleSubscriber timeSyncCorrectionSubscriber;
   private final StringPublisher eventNamePublisher;
   private final IntegerPublisher matchTypePublisher;
   private final IntegerPublisher matchNumberPublisher;
@@ -130,6 +133,9 @@ public class VisionIONorthstar implements VisionIO {
                 PubSubOption.periodic(0.01));
     fpsAprilTagsSubscriber = outputTable.getIntegerTopic("fps_apriltags").subscribe(0);
     fpsObjDetectSubscriber = outputTable.getIntegerTopic("fps_objdetect").subscribe(0);
+    timeSyncedSubscriber = outputTable.getBooleanTopic("time_synced").subscribe(false);
+    timeSyncCorrectionSubscriber =
+        outputTable.getDoubleTopic("time_sync_correction").subscribe(0.0);
     powerMetricsSubscriber =
         powerTable
             .getSubTable("output")
@@ -140,6 +146,19 @@ public class VisionIONorthstar implements VisionIO {
         new LoggedTunableNumber("Vision/" + camera.location() + "/Exposure", camera.exposure());
     gain = new LoggedTunableNumber("Vision/" + camera.location() + "/Gain", camera.gain());
     denoise = new LoggedTunableNumber("Vision/" + camera.location() + "/Denoise", camera.denoise());
+
+    startTimeSyncServer();
+  }
+
+  /**
+   * Starts the server that Northstar syncs its clock to. NetworkTables syncs a client's clock to
+   * the robot's only once, when it connects, so the timestamps of Northstar's frames would drift by
+   * tens of milliseconds an hour. Instead, Northstar measures the difference between its clock and
+   * the robot's every second, using PhotonVision's time sync protocol, and corrects its timestamps.
+   * PhotonVision's cameras use the same server, so it is only started once.
+   */
+  protected void startTimeSyncServer() {
+    TimeSyncSingleton.load();
   }
 
   public void updateInputs(
@@ -151,6 +170,10 @@ public class VisionIONorthstar implements VisionIO {
 
     // Update NT connection status
     inputs.connected = isConnected();
+
+    // Update whether Northstar's clock is synced to the robot's
+    inputs.timeSynced = isTimeSynced();
+    inputs.timeSyncCorrectionSecs = timeSyncCorrectionSubscriber.get();
 
     // Publish timestamp, in seconds
     timestampPublisher.set((long) (WPIUtilJNI.getSystemTime() / NANOSECONDS_PER_SECOND));
@@ -239,6 +262,16 @@ public class VisionIONorthstar implements VisionIO {
       }
     }
     return false;
+  }
+
+  /**
+   * Returns true if Northstar reports that its clock is synced to the robot's. If it isn't, the
+   * timestamps of its frames may be off by tens of milliseconds.
+   *
+   * @return true if Northstar's clock is synced to the robot's
+   */
+  protected boolean isTimeSynced() {
+    return timeSyncedSubscriber.get();
   }
 
   /**
@@ -401,16 +434,6 @@ public class VisionIONorthstar implements VisionIO {
     }
     double avgDistance = totalDistance / tagPoses.size();
 
-    // clamp the timestamp to the current timestamp if the timestamp is in the future yet is close
-    // to the current timestamp. We don't want to do this universally since it is possible that
-    // there are old samples in the queue from a different timebase, which could be far in the
-    // future.
-    double originalTimestamp = timestamp;
-    if (timestamp > Timer.getTimestamp()
-        && timestamp - Timer.getTimestamp() < MAX_TIMESTAMP_FUTURE_DELTA) {
-      timestamp = Timer.getTimestamp();
-    }
-
     observations.add(
         new PoseObservation(
             timestamp,
@@ -421,7 +444,6 @@ public class VisionIONorthstar implements VisionIO {
             tagsSeenBitMap,
             tagPoses.size(),
             avgDistance,
-            observationType,
-            originalTimestamp));
+            observationType));
   }
 }
