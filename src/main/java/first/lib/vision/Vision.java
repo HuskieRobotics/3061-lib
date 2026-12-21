@@ -63,6 +63,7 @@ public class Vision extends SubsystemBase {
   private static final double DISCONNECTED_TIMEOUT_SECONDS = 0.5;
   private final Timer[] disconnectedTimers;
   private Alert[] disconnectedAlerts;
+  private Alert[] notTimeSyncedAlerts;
 
   private List<Integer> camerasToConsider = new ArrayList<>();
 
@@ -143,6 +144,7 @@ public class Vision extends SubsystemBase {
     this.objDetectInputs = new ObjDetectVisionIOInputsAutoLogged[visionIOs.length];
     this.disconnectedTimers = new Timer[visionIOs.length];
     this.disconnectedAlerts = new Alert[visionIOs.length];
+    this.notTimeSyncedAlerts = new Alert[visionIOs.length];
     this.camerasToConsider = new ArrayList<>();
 
     tagPoses = new ArrayList<>(visionIOs.length);
@@ -163,6 +165,13 @@ public class Vision extends SubsystemBase {
                   + RobotConfig.getInstance().getCameraConfigs()[i].location()
                   + " is disconnected",
               Alert.Level.HIGH);
+      this.notTimeSyncedAlerts[i] =
+          new Alert(
+              "camera" + RobotConfig.getInstance().getCameraConfigs()[i].location() + "TimeSync",
+              "camera "
+                  + RobotConfig.getInstance().getCameraConfigs()[i].location()
+                  + "'s clock isn't synced to the robot's; its timestamps may be off",
+              Alert.Level.MEDIUM);
       this.camerasToConsider.add(i);
 
       tagPoses.add(new ArrayList<>());
@@ -293,6 +302,7 @@ public class Vision extends SubsystemBase {
                     + " disconnected from NT");
       }
       disconnectedAlerts[i].set(disconnected);
+      notTimeSyncedAlerts[i].set(inputs[i].connected && !inputs[i].timeSynced);
       Logger.recordOutput(
           SUBSYSTEM_NAME
               + "/"
