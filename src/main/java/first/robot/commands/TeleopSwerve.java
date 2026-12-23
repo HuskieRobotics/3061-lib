@@ -126,8 +126,13 @@ public class TeleopSwerve extends Command {
   }
 
   /**
-   * Squares the specified value, while preserving the sign. This method is used on all joystick
-   * inputs. This is useful as a non-linear range is more natural for the driver.
+   * Applies a deadband to the specified value and then raises it to the specified power, while
+   * preserving the sign. This method is used on all joystick inputs. This is useful as a non-linear
+   * range is more natural for the driver.
+   *
+   * <p>The power is applied to the magnitude of the value. Math.pow of a negative number to a power
+   * that isn't an integer (e.g., 1.5) is NaN, which would command NaN velocities whenever the stick
+   * is pushed in the negative direction.
    *
    * @param value the raw controller value
    * @param power the power to which the value should be raised
@@ -135,7 +140,7 @@ public class TeleopSwerve extends Command {
    */
   public static double modifyAxis(double value, double power) {
     double modifiedValue = deadband(value, DEADBAND);
-    modifiedValue = Math.copySign(Math.pow(modifiedValue, power), modifiedValue);
+    modifiedValue = Math.copySign(Math.pow(Math.abs(modifiedValue), power), modifiedValue);
     return modifiedValue;
   }
 
