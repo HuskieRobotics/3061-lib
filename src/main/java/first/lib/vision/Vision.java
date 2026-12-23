@@ -4,6 +4,7 @@ import static first.lib.vision.VisionConstants.*;
 import static first.robot.Constants.*;
 
 import first.lib.RobotConfig;
+import first.lib.RobotConfig.CameraConfig;
 import first.lib.util.FieldConstants;
 import first.lib.util.LoggedTracer;
 import first.lib.util.LoggedTunableBoolean;
@@ -65,7 +66,16 @@ public class Vision extends SubsystemBase {
   private Alert[] disconnectedAlerts;
   private Alert[] notTimeSyncedAlerts;
 
+  // RobotConfig.getCameraConfigs creates new CameraConfig objects each time that it is invoked; so,
+  // the cameras' configs are read once rather than every iteration
+  private final CameraConfig[] cameraConfigs;
+
+  // the strings that periodic uses for each camera every iteration; refer to CameraStrings
+  private final CameraStrings[] cameraStrings;
+
   private List<Integer> camerasToConsider = new ArrayList<>();
+  // camerasToConsider as logged, which is only rebuilt when the cameras to consider change
+  private String camerasToConsiderText;
 
   private Field layout;
 
@@ -146,6 +156,8 @@ public class Vision extends SubsystemBase {
     this.disconnectedAlerts = new Alert[visionIOs.length];
     this.notTimeSyncedAlerts = new Alert[visionIOs.length];
     this.camerasToConsider = new ArrayList<>();
+    this.cameraConfigs = RobotConfig.getInstance().getCameraConfigs();
+    this.cameraStrings = new CameraStrings[visionIOs.length];
 
     tagPoses = new ArrayList<>(visionIOs.length);
     rejectedTagPoses = new ArrayList<>(visionIOs.length);
@@ -158,21 +170,22 @@ public class Vision extends SubsystemBase {
       this.inputs[i] = new VisionIOInputsAutoLogged();
       this.aprilTagInputs[i] = new AprilTagVisionIOInputsAutoLogged();
       this.objDetectInputs[i] = new ObjDetectVisionIOInputsAutoLogged();
+      String location = this.cameraConfigs[i].location();
+      this.cameraStrings[i] = CameraStrings.forCamera(location);
       this.disconnectedAlerts[i] =
           new Alert(
-              "camera" + RobotConfig.getInstance().getCameraConfigs()[i].location() + "Disconnect",
-              "camera "
-                  + RobotConfig.getInstance().getCameraConfigs()[i].location()
-                  + " is disconnected",
+              "camera" + location + "Disconnect",
+              "camera " + location + " is disconnected",
               Alert.Level.HIGH);
       this.notTimeSyncedAlerts[i] =
           new Alert(
-              "camera" + RobotConfig.getInstance().getCameraConfigs()[i].location() + "TimeSync",
+              "camera" + location + "TimeSync",
               "camera "
-                  + RobotConfig.getInstance().getCameraConfigs()[i].location()
+                  + location
                   + "'s clock isn't synced to the robot's; its timestamps may be off",
               Alert.Level.MEDIUM);
       this.camerasToConsider.add(i);
+      this.camerasToConsiderText = this.camerasToConsider.toString();
 
       tagPoses.add(new ArrayList<>());
       rejectedTagPoses.add(new ArrayList<>());
@@ -242,27 +255,17 @@ public class Vision extends SubsystemBase {
     for (int cameraIndex = 0; cameraIndex < visionIOs.length; cameraIndex++) {
       visionIOs[cameraIndex].updateInputs(
           inputs[cameraIndex], aprilTagInputs[cameraIndex], objDetectInputs[cameraIndex]);
+      Logger.processInputs(cameraStrings[cameraIndex].logKey(), inputs[cameraIndex]);
       Logger.processInputs(
-          SUBSYSTEM_NAME
-              + "/"
-              + RobotConfig.getInstance().getCameraConfigs()[cameraIndex].location(),
-          inputs[cameraIndex]);
+          cameraStrings[cameraIndex].aprilTagsLogKey(), aprilTagInputs[cameraIndex]);
       Logger.processInputs(
-          SUBSYSTEM_NAME
-              + "/"
-              + RobotConfig.getInstance().getCameraConfigs()[cameraIndex].location()
-              + "/AprilTags",
-          aprilTagInputs[cameraIndex]);
-      Logger.processInputs(
-          SUBSYSTEM_NAME
-              + "/"
-              + RobotConfig.getInstance().getCameraConfigs()[cameraIndex].location()
-              + "/ObjDetect",
-          objDetectInputs[cameraIndex]);
+          cameraStrings[cameraIndex].objDetectLogKey(), objDetectInputs[cameraIndex]);
 
+      // Northstar reports its thermal pressure as Nominal, Fair, Serious, or Critical; refer to
+      // VisionIONorthstar.updateInputs
       if (inputs[cameraIndex].thermalPressure.equals("Critical")) {
         northstarThermalCritical = true;
-      } else if (inputs[cameraIndex].thermalPressure.equals("High")) {
+      } else if (inputs[cameraIndex].thermalPressure.equals("Serious")) {
         northstarThermalHigh = true;
       }
     }
@@ -294,21 +297,12 @@ public class Vision extends SubsystemBase {
       if (disconnected) {
         disconnectedAlerts[i].setText(
             inputs[i].connected
-                ? "camera "
-                    + RobotConfig.getInstance().getCameraConfigs()[i].location()
-                    + " connected to NT but not publishing frames"
-                : "camera "
-                    + RobotConfig.getInstance().getCameraConfigs()[i].location()
-                    + " disconnected from NT");
+                ? cameraStrings[i].notPublishingAlertText()
+                : cameraStrings[i].disconnectedAlertText());
       }
       disconnectedAlerts[i].set(disconnected);
       notTimeSyncedAlerts[i].set(inputs[i].connected && !inputs[i].timeSynced);
-      Logger.recordOutput(
-          SUBSYSTEM_NAME
-              + "/"
-              + RobotConfig.getInstance().getCameraConfigs()[i].location()
-              + "/sending frames",
-          !disconnected);
+      Logger.recordOutput(cameraStrings[i].sendingFramesLogKey(), !disconnected);
       anyNTDisconnected = anyNTDisconnected || !inputs[i].connected;
     }
 
@@ -322,7 +316,7 @@ public class Vision extends SubsystemBase {
     Matrix<N3, N1> stdDev = null;
 
     for (int cameraIndex = 0; cameraIndex < visionIOs.length; cameraIndex++) {
-      String cameraLocation = RobotConfig.getInstance().getCameraConfigs()[cameraIndex].location();
+      String cameraLogKey = cameraStrings[cameraIndex].logKey();
       this.cyclesWithNoResults[cameraIndex] += 1;
 
       // Initialize logging values
@@ -351,11 +345,7 @@ public class Vision extends SubsystemBase {
           Pose3d estimatedRobotPose3d =
               observation
                   .cameraPose()
-                  .plus(
-                      RobotConfig.getInstance()
-                          .getCameraConfigs()[cameraIndex]
-                          .robotToCameraTransform()
-                          .inverse());
+                  .plus(this.cameraConfigs[cameraIndex].robotToCameraTransform().inverse());
           Pose2d estimatedRobotPose2d = estimatedRobotPose3d.toPose2d();
           robotPoses.get(cameraIndex).add(estimatedRobotPose3d);
 
@@ -420,14 +410,14 @@ public class Vision extends SubsystemBase {
 
             // if there are multiple observations, only the last will be logged, which is fine
             Logger.recordOutput(
-                SUBSYSTEM_NAME + "/" + cameraLocation + "/UpdatePoseCount",
+                cameraStrings[cameraIndex].updatePoseCountLogKey(),
                 this.updatePoseCount[cameraIndex]);
           } else {
 
             if (isEnabled && this.camerasToConsider.contains(cameraIndex)) {
               this.rejectedPoseCount[cameraIndex]++;
               Logger.recordOutput(
-                  SUBSYSTEM_NAME + "/" + cameraLocation + "/RejectedPoseCount",
+                  cameraStrings[cameraIndex].rejectedPoseCountLogKey(),
                   this.rejectedPoseCount[cameraIndex]);
             }
 
@@ -463,10 +453,7 @@ public class Vision extends SubsystemBase {
             }
             Pose3d currentRobotPose = new Pose3d(RobotOdometry.getInstance().getEstimatedPose());
             Pose3d cameraPose =
-                currentRobotPose.plus(
-                    RobotConfig.getInstance()
-                        .getCameraConfigs()[cameraIndex]
-                        .robotToCameraTransform());
+                currentRobotPose.plus(this.cameraConfigs[cameraIndex].robotToCameraTransform());
             Translation2d detectedObjectOffsetFromCamera = new Translation2d(1.0, tx[0]);
             // convert the offset in the frame of the camera pose back into the field frame
             Translation2d fieldRelativeDetectedObjectOffset =
@@ -483,48 +470,43 @@ public class Vision extends SubsystemBase {
       }
 
       Logger.recordOutput(
-          SUBSYSTEM_NAME + "/" + cameraLocation + "/CyclesWithNoResults",
+          cameraStrings[cameraIndex].cyclesWithNoResultsLogKey(),
           this.cyclesWithNoResults[cameraIndex]);
 
       if (ENABLE_EXTRA_LOGGING) {
         // Log data for this camera
         if (stdDev != null) {
-          Logger.recordOutput(SUBSYSTEM_NAME + "/" + cameraLocation + "/StdDevX", stdDev.get(0, 0));
-          Logger.recordOutput(SUBSYSTEM_NAME + "/" + cameraLocation + "/StdDevY", stdDev.get(1, 0));
-          Logger.recordOutput(SUBSYSTEM_NAME + "/" + cameraLocation + "/StdDevT", stdDev.get(2, 0));
+          Logger.recordOutput(cameraLogKey + "/StdDevX", stdDev.get(0, 0));
+          Logger.recordOutput(cameraLogKey + "/StdDevY", stdDev.get(1, 0));
+          Logger.recordOutput(cameraLogKey + "/StdDevT", stdDev.get(2, 0));
         }
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/LatencySecs",
-            Timer.getTimestamp() - this.lastTimestamps[cameraIndex]);
+            cameraLogKey + "/LatencySecs", Timer.getTimestamp() - this.lastTimestamps[cameraIndex]);
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/TagPoses",
-            tagPoses.get(cameraIndex).toArray(Pose3d[]::new));
+            cameraLogKey + "/TagPoses", tagPoses.get(cameraIndex).toArray(Pose3d[]::new));
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/RejectedTagPoses",
+            cameraLogKey + "/RejectedTagPoses",
             rejectedTagPoses.get(cameraIndex).toArray(Pose3d[]::new));
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/CameraPoses",
+            cameraLogKey + "/CameraPoses",
             cameraPoses.get(cameraIndex).toArray(new Pose3d[cameraPoses.get(cameraIndex).size()]));
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/RobotPoses",
+            cameraLogKey + "/RobotPoses",
             robotPoses.get(cameraIndex).toArray(new Pose3d[robotPoses.get(cameraIndex).size()]));
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/RobotPosesAccepted",
+            cameraLogKey + "/RobotPosesAccepted",
             robotPosesAccepted
                 .get(cameraIndex)
                 .toArray(new Pose3d[robotPosesAccepted.get(cameraIndex).size()]));
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/RobotPosesRejected",
+            cameraLogKey + "/RobotPosesRejected",
             robotPosesRejected
                 .get(cameraIndex)
                 .toArray(new Pose3d[robotPosesRejected.get(cameraIndex).size()]));
         Logger.recordOutput(
-            SUBSYSTEM_NAME + "/" + cameraLocation + "/CameraAxes",
+            cameraLogKey + "/CameraAxes",
             new Pose3d(RobotOdometry.getInstance().getEstimatedPose())
-                .plus(
-                    RobotConfig.getInstance()
-                        .getCameraConfigs()[cameraIndex]
-                        .robotToCameraTransform()));
+                .plus(this.cameraConfigs[cameraIndex].robotToCameraTransform()));
       }
 
       if (!ENABLE_POSE_PERSISTENCE_LOGGING) {
@@ -586,7 +568,7 @@ public class Vision extends SubsystemBase {
     Logger.recordOutput(
         SUBSYSTEM_NAME + "/IsUpdating", isVisionUpdatingDebounce.calculate(isVisionUpdating));
 
-    Logger.recordOutput(SUBSYSTEM_NAME + "/CamerasToConsider", camerasToConsider.toString());
+    Logger.recordOutput(SUBSYSTEM_NAME + "/CamerasToConsider", camerasToConsiderText);
 
     // Record cycle time
     LoggedTracer.record("Vision");
@@ -594,6 +576,7 @@ public class Vision extends SubsystemBase {
 
   public void specifyCamerasToConsider(List<Integer> cameraIndices) {
     this.camerasToConsider = cameraIndices;
+    this.camerasToConsiderText = cameraIndices.toString();
   }
 
   /**
@@ -666,7 +649,7 @@ public class Vision extends SubsystemBase {
         xyStdDevCoefficient.get()
             * Math.pow(observation.averageTagDistance(), 2.0)
             / observation.numTags()
-            * RobotConfig.getInstance().getCameraConfigs()[index].stdDevFactor();
+            * this.cameraConfigs[index].stdDevFactor();
 
     // for multi-tag strategies, scale the standard deviation by the reprojection error; for
     // single-tag, scale by the ambiguity
@@ -684,7 +667,7 @@ public class Vision extends SubsystemBase {
                 * Math.pow(observation.averageTagDistance(), 2.0)
                 * (reprojectionErrorScaleFactor.get() * observation.reprojectionError())
                 / observation.numTags()
-                * RobotConfig.getInstance().getCameraConfigs()[index].stdDevFactor()
+                * this.cameraConfigs[index].stdDevFactor()
             : Double.POSITIVE_INFINITY;
 
     return VecBuilder.fill(xyStdDev, xyStdDev, thetaStdDev);
@@ -694,25 +677,65 @@ public class Vision extends SubsystemBase {
     // the robot-to-camera transform for this observation, assuming that the robot is at the
     // camera's calibration pose
     Pose3d cameraPose = observation.cameraPose();
-    Transform3d robotToCameraTransform =
-        cameraPose.minus(
-            RobotConfig.getInstance()
-                .getCameraConfigs()[cameraIndex]
-                .poseForRobotToCameraTransformCalibration());
+    Pose3d calibrationPose =
+        this.cameraConfigs[cameraIndex].poseForRobotToCameraTransformCalibration();
+    Transform3d robotToCameraTransform = cameraPose.minus(calibrationPose);
 
     Logger.recordOutput(
-        SUBSYSTEM_NAME
-            + "/"
-            + RobotConfig.getInstance().getCameraConfigs()[cameraIndex].location()
-            + "/RobotToCameraTransform",
-        robotToCameraTransform);
+        cameraStrings[cameraIndex].logKey() + "/RobotToCameraTransform", robotToCameraTransform);
     Logger.recordOutput(
-        SUBSYSTEM_NAME
-            + "/"
-            + RobotConfig.getInstance().getCameraConfigs()[cameraIndex].location()
-            + "/RobotToCameraPose",
-        RobotConfig.getInstance()
-            .getCameraConfigs()[cameraIndex]
-            .poseForRobotToCameraTransformCalibration());
+        cameraStrings[cameraIndex].logKey() + "/RobotToCameraPose", calibrationPose);
+  }
+
+  /**
+   * The strings that periodic uses for one camera every iteration: the keys under which the
+   * camera's inputs and outputs are logged, and the text of its disconnected alert. They are built
+   * once, when the subsystem is created, rather than concatenated every iteration, which would
+   * create new strings for the garbage collector to clean up.
+   *
+   * @param logKey the key under which the camera's inputs are logged (e.g., "Vision/BR"), which
+   *     prefixes the keys of the camera's other inputs and outputs
+   * @param aprilTagsLogKey the key under which the camera's AprilTag inputs are logged
+   * @param objDetectLogKey the key under which the camera's object detection inputs are logged
+   * @param sendingFramesLogKey the key under which whether the camera is sending frames is logged
+   * @param updatePoseCountLogKey the key under which the number of accepted poses is logged
+   * @param rejectedPoseCountLogKey the key under which the number of rejected poses is logged
+   * @param cyclesWithNoResultsLogKey the key under which the number of iterations without a pose is
+   *     logged
+   * @param notPublishingAlertText the text of the disconnected alert when the camera is connected
+   *     to NetworkTables but isn't publishing frames
+   * @param disconnectedAlertText the text of the disconnected alert when the camera isn't connected
+   *     to NetworkTables
+   */
+  private record CameraStrings(
+      String logKey,
+      String aprilTagsLogKey,
+      String objDetectLogKey,
+      String sendingFramesLogKey,
+      String updatePoseCountLogKey,
+      String rejectedPoseCountLogKey,
+      String cyclesWithNoResultsLogKey,
+      String notPublishingAlertText,
+      String disconnectedAlertText) {
+
+    /**
+     * Returns the strings for the camera at the specified location.
+     *
+     * @param location the camera's location (e.g., "BR"), as specified in its CameraConfig
+     * @return the strings for the camera
+     */
+    static CameraStrings forCamera(String location) {
+      String logKey = SUBSYSTEM_NAME + "/" + location;
+      return new CameraStrings(
+          logKey,
+          logKey + "/AprilTags",
+          logKey + "/ObjDetect",
+          logKey + "/sending frames",
+          logKey + "/UpdatePoseCount",
+          logKey + "/RejectedPoseCount",
+          logKey + "/CyclesWithNoResults",
+          "camera " + location + " connected to NT but not publishing frames",
+          "camera " + location + " disconnected from NT");
+    }
   }
 }
