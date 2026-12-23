@@ -922,18 +922,13 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                 this.inputs.drivetrain.xLinearAccelG, this.inputs.drivetrain.yLinearAccelG)
             .times(METERS_PER_SECOND_SQUARED_PER_G);
 
-    // the disagreement is measured from real logs after matches (e.g., by log-analyzer), so it is
-    // always logged; the accelerations themselves can be recomputed by replaying a log with extra
-    // logging enabled
+    Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/WheelAccelerationMPS2", wheel);
+    Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/GyroAccelerationMPS2", gyro);
     Logger.recordOutput(
         SUBSYSTEM_NAME + "/Collision/AccelerationDisagreementMPS2", gyro.minus(wheel).getNorm());
-    if (ENABLE_EXTRA_LOGGING) {
-      Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/WheelAccelerationMPS2", wheel);
-      Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/GyroAccelerationMPS2", gyro);
-      Logger.recordOutput(
-          SUBSYSTEM_NAME + "/Collision/GyroAccelerationG",
-          gyro.getNorm() / METERS_PER_SECOND_SQUARED_PER_G);
-    }
+    Logger.recordOutput(
+        SUBSYSTEM_NAME + "/Collision/GyroAccelerationG",
+        gyro.getNorm() / METERS_PER_SECOND_SQUARED_PER_G);
   }
 
   /**
