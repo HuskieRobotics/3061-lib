@@ -63,10 +63,16 @@ public class SwerveDrivetrainConstants {
   /**
    * Minimum change in the gyro's yaw, in degrees, that is always considered valid regardless of the
    * elapsed time between samples. The counterpart to ODOMETRY_MIN_WHEEL_DELTA_METERS: it keeps
-   * timestamp jitter from rejecting valid samples when the elapsed time is very small, and is sized
-   * so that the elapsed-time term takes over at roughly the nominal sample spacing. At 250 Hz and a
-   * maximum angular velocity of 540 deg/s, that term is 6.5 degrees, and the robot can physically
-   * rotate only 2.2 degrees between samples.
+   * timestamp jitter from rejecting valid samples when the elapsed time is very small.
+   *
+   * <p>Otherwise, a sample's change in yaw is limited to the robot's maximum angular velocity times
+   * ODOMETRY_MAX_DELTA_SCALAR times the elapsed time. At the default 250 Hz odometry frequency, the
+   * samples are 4 ms apart, and that limit equals this minimum for a robot whose maximum angular
+   * velocity is 625 deg/s (with the current values of these constants). For a faster robot, the
+   * elapsed-time limit is larger, so this minimum applies only when samples are closer together
+   * than usual or a timestamp stalls. For a slower robot, this minimum is the limit between most
+   * samples. Either way, the limit is at least ODOMETRY_MAX_DELTA_SCALAR times as far as the robot
+   * can turn between samples.
    */
   public static final double ODOMETRY_MIN_YAW_DELTA_DEG = 7.5;
 

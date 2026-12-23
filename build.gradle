@@ -98,6 +98,12 @@ dependencies {
 test {
     useJUnitPlatform()
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    // run each test class in a new JVM so that the singletons that one test class sets (e.g.,
+    // RobotConfig and RobotOdometry) don't carry over to the next
+    forkEvery = 1
+    // starting each JVM takes most of the tests' time; so, start them in parallel, on half of the
+    // computer's cores, to keep builds quick
+    maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
 }
 
 // Simulation configuration (e.g. environment variables).
