@@ -54,6 +54,19 @@ public final class VisionConstants {
   // to pass to the pose estimator (only used with multi-tag estimation)
   public static final double REPROJECTION_ERROR_SCALE_FACTOR = 3.33;
 
+  /**
+   * The smallest reprojection error, in pixels, used when calculating the standard deviations to
+   * pass to the pose estimator. The standard deviations are proportional to the reprojection error;
+   * so, without this floor, an observation that fit its tags perfectly would have standard
+   * deviations of zero, and the pose estimator would treat it as exact. (Single-tag observations
+   * have a similar floor: 0.1 is added to their ambiguity.)
+   *
+   * <p>This is just below the smallest reprojection error of the 83,850 multi-tag observations in
+   * three matches at the October 2026 Roboteer Rumble (0.108 pixels; the median was 0.54); so, it
+   * only affects observations that fit their tags implausibly well.
+   */
+  public static final double MIN_REPROJECTION_ERROR_PIXELS = 0.1;
+
   // the coefficient from which the standard deviation for the x and y components is initiated
   public static final double X_Y_STD_DEV_COEFFICIENT = 0.08;
 

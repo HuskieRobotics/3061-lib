@@ -306,6 +306,29 @@ class VisionTest {
   }
 
   @Test
+  void aMultiTagObservationThatFitsPerfectlyIsNotTreatedAsExact() {
+    Measurement perfect = onlyMeasurement(multiTag(FRONT, ROBOT_POSE, 0.0, 2, 3.0));
+    Measurement atTheFloor =
+        onlyMeasurement(multiTag(FRONT, ROBOT_POSE, MIN_REPROJECTION_ERROR_PIXELS, 2, 3.0));
+
+    // a standard deviation of zero would make the pose estimator jump to this pose
+    assertTrue(perfect.stdDevs().get(0, 0) > 0.0);
+    assertTrue(perfect.stdDevs().get(2, 0) > 0.0);
+    assertEquals(atTheFloor.stdDevs().get(0, 0), perfect.stdDevs().get(0, 0), EPSILON);
+    assertEquals(atTheFloor.stdDevs().get(2, 0), perfect.stdDevs().get(2, 0), EPSILON);
+  }
+
+  @Test
+  void whileDisabledASingleTagObservationsHeadingIsNotTreatedAsExact() {
+    setEnabled(false);
+
+    // Northstar reports a single-tag observation's reprojection error as zero
+    Measurement measurement = onlyMeasurement(singleTag(FRONT, ROBOT_POSE, 0.1, 3.0));
+
+    assertTrue(measurement.stdDevs().get(2, 0) > 0.0);
+  }
+
+  @Test
   void aMoreAmbiguousSingleTagObservationIsTrustedLess() {
     // the ambiguity is offset by 0.1 so that even an unambiguous observation isn't trusted fully
     double clear = xyStdDev(singleTag(FRONT, ROBOT_POSE, 0.0, 3.0));

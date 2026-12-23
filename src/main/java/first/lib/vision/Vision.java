@@ -646,6 +646,13 @@ public class Vision extends SubsystemBase {
    * @param estimatedPose The estimated pose to guess standard deviations for.
    */
   private Matrix<N3, N1> getStandardDeviations(int index, PoseObservation observation) {
+    // the reprojection error is floored so that an observation that fits its tags perfectly isn't
+    // treated as exact; this matters for single-tag observations too, whose heading is trusted
+    // while disabled, because Northstar reports their reprojection error as zero (refer to
+    // VisionIONorthstar.processAprilTagFrame)
+    double reprojectionError =
+        Math.max(observation.reprojectionError(), MIN_REPROJECTION_ERROR_PIXELS);
+
     double xyStdDev =
         xyStdDevCoefficient.get()
             * Math.pow(observation.averageTagDistance(), 2.0)
@@ -655,7 +662,7 @@ public class Vision extends SubsystemBase {
     // for multi-tag strategies, scale the standard deviation by the reprojection error; for
     // single-tag, scale by the ambiguity
     if (observation.type() == PoseObservationType.MULTI_TAG) {
-      xyStdDev *= (reprojectionErrorScaleFactor.get() * observation.reprojectionError());
+      xyStdDev *= (reprojectionErrorScaleFactor.get() * reprojectionError);
     } else {
       xyStdDev *= (ambiguityScaleFactor.get() * (observation.averageAmbiguity() + 0.1));
     }
@@ -666,7 +673,7 @@ public class Vision extends SubsystemBase {
         (observation.type() == PoseObservationType.MULTI_TAG || RobotBase.isDisabled())
             ? thetaStdDevCoefficient.get()
                 * Math.pow(observation.averageTagDistance(), 2.0)
-                * (reprojectionErrorScaleFactor.get() * observation.reprojectionError())
+                * (reprojectionErrorScaleFactor.get() * reprojectionError)
                 / observation.numTags()
                 * this.cameraConfigs[index].stdDevFactor()
             : Double.POSITIVE_INFINITY;
