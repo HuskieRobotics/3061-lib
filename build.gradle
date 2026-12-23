@@ -98,6 +98,9 @@ dependencies {
 test {
     useJUnitPlatform()
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    // run each test class in a new JVM so that the singletons that one test class sets (e.g.,
+    // RobotConfig and RobotOdometry) don't carry over to the next
+    forkEvery = 1
 }
 
 // Simulation configuration (e.g. environment variables).
