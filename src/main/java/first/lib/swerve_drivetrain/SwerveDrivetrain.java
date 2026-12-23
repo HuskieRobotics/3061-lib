@@ -218,7 +218,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
           RobotConfig.getInstance().getRobotLengthWithBumpersMeters(),
           RobotConfig.getInstance().getRobotWidthWithBumpersMeters(),
           FieldConstants.fieldLength,
-          FieldConstants.fieldWidth);
+          FieldConstants.fieldWidth,
+          CONSTRAIN_POSE_TO_FIELD_DEADBAND_METERS,
+          CONSTRAIN_POSE_TO_FIELD_MAX_ERROR_METERS);
 
   private final Alert odometryUnhealthyAlert =
       new Alert(
@@ -1140,25 +1142,19 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
   /**
    * Constrains the estimated pose to the field if the robot has drifted slightly off of it due to
-   * wheel slip. The entire robot, not just its center, is kept on the field; refer to
-   * FieldConstraint.
-   *
-   * <p>Only small excursions are corrected. A pose that is far off of the field is the result of
-   * corrupt odometry rather than slip, and clamping it would pin the robot to a field corner and
-   * discard an estimate that vision can still recover. Resetting the pose also clears the pose
-   * estimator's buffered odometry samples and accumulated vision corrections, so the deadband keeps
-   * this from resetting the pose on every iteration while the robot is pressed against a wall.
+   * wheel slip, and raises an alert if it is too far off of the field to correct. The entire robot,
+   * not just its center, is kept on the field; refer to FieldConstraint.
    *
    * @param pose the current estimated pose
    */
   private void constrainPoseToField(Pose2d pose) {
     // how far the robot extends past the field's boundary
     double error = this.fieldConstraint.getDistanceOutsideField(pose);
+    FieldConstraint.Correction correction = this.fieldConstraint.getCorrection(error);
 
-    boolean farOutsideField = error > CONSTRAIN_POSE_TO_FIELD_MAX_ERROR_METERS;
-    this.poseFarOutsideFieldAlert.set(farOutsideField);
+    this.poseFarOutsideFieldAlert.set(correction == FieldConstraint.Correction.TOO_FAR_TO_CORRECT);
 
-    if (error > CONSTRAIN_POSE_TO_FIELD_DEADBAND_METERS && !farOutsideField) {
+    if (correction == FieldConstraint.Correction.MOVE_ONTO_FIELD) {
       // Correct both axes with a single reset so that neither axis is computed from a stale pose.
       this.resetPose(this.fieldConstraint.constrain(pose));
       this.constrainPoseToFieldCount++;
