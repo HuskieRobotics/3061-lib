@@ -383,9 +383,10 @@ public class Vision extends SubsystemBase {
           }
 
           if (acceptPose) {
-            // get tag poses and update last detection times
+            // get tag poses and update last detection times; the tags' IDs are numbered from 1 to
+            // the number of tags
             final int finalCameraIndex = cameraIndex;
-            for (int tagID = 1; tagID < FieldConstants.aprilTagCount; tagID++) {
+            for (int tagID = 1; tagID <= FieldConstants.aprilTagCount; tagID++) {
               if ((observation.tagsSeenBitMap() & (1L << tagID)) != 0) {
                 if (ENABLE_POSE_PERSISTENCE_LOGGING) {
                   lastTagDetectionTimes.put(tagID, Timer.getTimestamp());
@@ -423,7 +424,7 @@ public class Vision extends SubsystemBase {
 
             robotPosesRejected.get(cameraIndex).add(estimatedRobotPose3d);
             final int finalCameraIndex = cameraIndex;
-            for (int tagID = 1; tagID < FieldConstants.aprilTagCount; tagID++) {
+            for (int tagID = 1; tagID <= FieldConstants.aprilTagCount; tagID++) {
               if ((observation.tagsSeenBitMap() & (1L << tagID)) != 0) {
                 Optional<Pose3d> tagPose = this.layout.getTagPose(tagID);
                 tagPose.ifPresent(e -> rejectedTagPoses.get(finalCameraIndex).add(e));
