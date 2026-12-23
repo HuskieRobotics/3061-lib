@@ -329,6 +329,18 @@ class VisionTest {
   }
 
   @Test
+  void whileDisabledAMoreAmbiguousSingleTagsHeadingIsTrustedLess() {
+    setEnabled(false);
+
+    // like its position, a single tag's heading is trusted according to its ambiguity, which is
+    // offset by 0.1
+    double clear = onlyMeasurement(singleTag(FRONT, ROBOT_POSE, 0.0, 3.0)).stdDevs().get(2, 0);
+    double ambiguous = onlyMeasurement(singleTag(FRONT, ROBOT_POSE, 0.3, 3.0)).stdDevs().get(2, 0);
+
+    assertEquals((0.3 + 0.1) / 0.1, ambiguous / clear, 1e-6);
+  }
+
+  @Test
   void aMoreAmbiguousSingleTagObservationIsTrustedLess() {
     // the ambiguity is offset by 0.1 so that even an unambiguous observation isn't trusted fully
     double clear = xyStdDev(singleTag(FRONT, ROBOT_POSE, 0.0, 3.0));
