@@ -623,6 +623,37 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
    * @param sample the sample to add
    * @return true if the oldest sample had to be evicted to make room
    */
+  /**
+   * Removes every sample from the specified queue and returns them, oldest first. This is a plain
+   * loop rather than a stream because it runs for every queue every iteration, and a stream creates
+   * several objects of its own each time, which the garbage collector would have to clean up.
+   *
+   * @param queue the queue, which must be locked by the caller
+   * @return the samples
+   */
+  private static double[] drain(Queue<Double> queue) {
+    double[] samples = new double[queue.size()];
+    for (int i = 0; i < samples.length; i++) {
+      samples[i] = queue.poll();
+    }
+    return samples;
+  }
+
+  /**
+   * Removes every angle, in degrees, from the specified queue and returns them as rotations, oldest
+   * first. Refer to drain.
+   *
+   * @param degreesQueue the queue of angles in degrees, which must be locked by the caller
+   * @return the rotations
+   */
+  private static Rotation2d[] drainRotations(Queue<Double> degreesQueue) {
+    Rotation2d[] rotations = new Rotation2d[degreesQueue.size()];
+    for (int i = 0; i < rotations.length; i++) {
+      rotations[i] = Rotation2d.fromDegrees(degreesQueue.poll());
+    }
+    return rotations;
+  }
+
   private boolean offerEvictingOldest(Queue<Double> queue, double sample) {
     if (queue.offer(sample)) {
       return false;
@@ -767,33 +798,19 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
 
     this.odometryLock.lock();
 
-    inputs.drivetrain.odometryTimestamps =
-        this.timestampQueue.stream().mapToDouble(Double::valueOf).toArray();
-    this.timestampQueue.clear();
+    inputs.drivetrain.odometryTimestamps = drain(this.timestampQueue);
 
     if (Constants.ENABLE_EXTRA_LOGGING) {
-      inputs.drivetrain.odometryCTRETimestamps =
-          this.ctreTimestampQueue.stream().mapToDouble(Double::valueOf).toArray();
-      this.ctreTimestampQueue.clear();
+      inputs.drivetrain.odometryCTRETimestamps = drain(this.ctreTimestampQueue);
     }
 
-    inputs.drivetrain.odometryYawPositions =
-        this.rawHeadingQueue.stream().map(Rotation2d::fromDegrees).toArray(Rotation2d[]::new);
-    this.rawHeadingQueue.clear();
+    inputs.drivetrain.odometryYawPositions = drainRotations(this.rawHeadingQueue);
 
-    inputs.drivetrain.odometryContinuousYawDeg =
-        this.continuousGyroYawQueue.stream().mapToDouble(Double::valueOf).toArray();
-    this.continuousGyroYawQueue.clear();
+    inputs.drivetrain.odometryContinuousYawDeg = drain(this.continuousGyroYawQueue);
 
     for (int i = 0; i < this.getModules().length; i++) {
-      inputs.swerve[i].odometryDrivePositionsMeters =
-          this.drivePositionQueues.get(i).stream().mapToDouble(Double::valueOf).toArray();
-      inputs.swerve[i].odometryTurnPositions =
-          this.steerPositionQueues.get(i).stream()
-              .map(Rotation2d::fromDegrees)
-              .toArray(Rotation2d[]::new);
-      this.drivePositionQueues.get(i).clear();
-      this.steerPositionQueues.get(i).clear();
+      inputs.swerve[i].odometryDrivePositionsMeters = drain(this.drivePositionQueues.get(i));
+      inputs.swerve[i].odometryTurnPositions = drainRotations(this.steerPositionQueues.get(i));
     }
 
     // read under the lock; the counter is incremented from CTRE's odometry thread

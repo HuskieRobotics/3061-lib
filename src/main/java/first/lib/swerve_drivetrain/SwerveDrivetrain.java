@@ -201,6 +201,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private static final double IMPACT_END_G = 1.0;
   // the Pigeon 2 reports each axis of acceleration from -2 g to just under 2 g
   private static final double PIGEON_ACCELEROMETER_LIMIT_G = 1.999;
+  private static final ImpactLogKeys PIGEON_IMPACT_LOG_KEYS = ImpactLogKeys.forSensor("Pigeon");
+  private static final ImpactLogKeys SYSTEM_CORE_IMPACT_LOG_KEYS =
+      ImpactLogKeys.forSensor("SystemCoreIMU");
   private final ImpactDetector pigeonImpactDetector =
       new ImpactDetector(IMPACT_THRESHOLD_G, IMPACT_END_G);
   // SystemCore's onboard IMU measures impacts too, to compare with the Pigeon's
@@ -919,13 +922,18 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                 this.inputs.drivetrain.xLinearAccelG, this.inputs.drivetrain.yLinearAccelG)
             .times(METERS_PER_SECOND_SQUARED_PER_G);
 
-    Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/WheelAccelerationMPS2", wheel);
-    Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/GyroAccelerationMPS2", gyro);
+    // the disagreement is measured from real logs after matches (e.g., by log-analyzer), so it is
+    // always logged; the accelerations themselves can be recomputed by replaying a log with extra
+    // logging enabled
     Logger.recordOutput(
         SUBSYSTEM_NAME + "/Collision/AccelerationDisagreementMPS2", gyro.minus(wheel).getNorm());
-    Logger.recordOutput(
-        SUBSYSTEM_NAME + "/Collision/GyroAccelerationG",
-        gyro.getNorm() / METERS_PER_SECOND_SQUARED_PER_G);
+    if (ENABLE_EXTRA_LOGGING) {
+      Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/WheelAccelerationMPS2", wheel);
+      Logger.recordOutput(SUBSYSTEM_NAME + "/Collision/GyroAccelerationMPS2", gyro);
+      Logger.recordOutput(
+          SUBSYSTEM_NAME + "/Collision/GyroAccelerationG",
+          gyro.getNorm() / METERS_PER_SECOND_SQUARED_PER_G);
+    }
   }
 
   /**
@@ -967,7 +975,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private void logImpacts() {
     double pigeonG =
         Math.hypot(this.inputs.drivetrain.xLinearAccelG, this.inputs.drivetrain.yLinearAccelG);
-    this.logImpacts("Pigeon", pigeonG, this.pigeonImpactDetector);
+    this.logImpacts(PIGEON_IMPACT_LOG_KEYS, pigeonG, this.pigeonImpactDetector);
     boolean saturated =
         Math.abs(this.inputs.drivetrain.xAccelG) >= PIGEON_ACCELEROMETER_LIMIT_G
             || Math.abs(this.inputs.drivetrain.yAccelG) >= PIGEON_ACCELEROMETER_LIMIT_G
@@ -980,7 +988,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
             this.inputs.drivetrain.systemCoreAccelY,
             this.inputs.drivetrain.systemCoreAccelZ,
             RobotBase.isEnabled());
-    this.logImpacts("SystemCoreIMU", systemCoreG, this.systemCoreImpactDetector);
+    this.logImpacts(SYSTEM_CORE_IMPACT_LOG_KEYS, systemCoreG, this.systemCoreImpactDetector);
     Logger.recordOutput(
         SUBSYSTEM_NAME + "/Collision/SystemCoreIMU/OneG",
         this.systemCoreHorizontalAcceleration.getOneG());
@@ -989,16 +997,38 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   /**
    * Detects impacts in one sensor's horizontal acceleration and logs them; refer to logImpacts().
    *
-   * @param sensor the sensor's name, used in its entries' names
+   * @param keys the keys under which the sensor's impacts are logged
    * @param horizontalG the robot's horizontal acceleration measured by the sensor (g)
    * @param impactDetector the sensor's impact detector
    */
-  private void logImpacts(String sensor, double horizontalG, ImpactDetector impactDetector) {
+  private void logImpacts(ImpactLogKeys keys, double horizontalG, ImpactDetector impactDetector) {
     double endedImpactPeakG = impactDetector.update(horizontalG);
-    String prefix = SUBSYSTEM_NAME + "/Collision/" + sensor + "/";
-    Logger.recordOutput(prefix + "HorizontalAccelG", horizontalG);
-    Logger.recordOutput(prefix + "ImpactCount", impactDetector.getCount());
-    Logger.recordOutput(prefix + "ImpactPeakG", endedImpactPeakG);
+    Logger.recordOutput(keys.horizontalAccelG(), horizontalG);
+    Logger.recordOutput(keys.impactCount(), impactDetector.getCount());
+    Logger.recordOutput(keys.impactPeakG(), endedImpactPeakG);
+  }
+
+  /**
+   * The keys under which one sensor's impacts are logged. They are built once rather than
+   * concatenated every iteration, which would create new strings for the garbage collector to clean
+   * up.
+   *
+   * @param horizontalAccelG the key for the sensor's horizontal acceleration
+   * @param impactCount the key for the number of impacts that the sensor has detected
+   * @param impactPeakG the key for the peak acceleration of the impact that just ended
+   */
+  private record ImpactLogKeys(String horizontalAccelG, String impactCount, String impactPeakG) {
+    /**
+     * Returns the keys for the specified sensor.
+     *
+     * @param sensor the sensor's name, used in its entries' names
+     * @return the keys for the sensor
+     */
+    static ImpactLogKeys forSensor(String sensor) {
+      String prefix = SUBSYSTEM_NAME + "/Collision/" + sensor + "/";
+      return new ImpactLogKeys(
+          prefix + "HorizontalAccelG", prefix + "ImpactCount", prefix + "ImpactPeakG");
+    }
   }
 
   /**
