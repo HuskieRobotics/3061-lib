@@ -4,6 +4,7 @@ package first.lib.subsystem.selfcheck;
 
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.CANcoder;
+import first.lib.RobotConfig;
 import first.lib.subsystem.SubsystemFault;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +44,13 @@ public class SelfCheckingCANCoder implements SelfChecking {
     }
     if (canCoder.getFault_UnlicensedFeatureInUse().getValue() == Boolean.TRUE) {
       faults.add(new SubsystemFault(String.format("[%s]: Unlicensed feature in use", label)));
+    }
+    // a robot licensed for Phoenix Pro licenses its devices through a Season Pass
+    if (RobotConfig.getInstance().getPhoenix6Licensed()
+        && canCoder.getIsSeasonPassLicensed().getValue() == Boolean.FALSE) {
+      faults.add(
+          new SubsystemFault(
+              String.format("[%s]: Not licensed for Phoenix Pro through a Season Pass", label)));
     }
 
     // sticky faults

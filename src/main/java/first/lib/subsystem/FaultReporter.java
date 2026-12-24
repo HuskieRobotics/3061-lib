@@ -2,6 +2,8 @@
 
 package first.lib.subsystem;
 
+import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.StatusSignalCollection;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.Pigeon2;
@@ -21,6 +23,8 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.motor.PWMMotorController;
+import org.wpilib.math.filter.Debouncer;
+import org.wpilib.math.filter.Debouncer.DebounceType;
 import org.wpilib.util.Alert;
 
 /**
@@ -33,6 +37,12 @@ import org.wpilib.util.Alert;
  *
  * <p>Each registered Phoenix device is also registered with {@link Phoenix6Util}, which optimizes
  * its CAN bus utilization (refer to {@link Phoenix6Util#optimizeBusUtilization()}).
+ *
+ * <p>Each registered Phoenix device also reports whether its own CAN communication is good. That
+ * can be bad even while the robot receives the device's frames (e.g., an unstable bus from a wiring
+ * problem or a duplicate CAN ID), which matters most during a match; so, unlike the other checks,
+ * it is checked in every mode, a few times a second, and published under
+ * "SystemStatus/[subsystemName]/[label]/CANGood".
  *
  * <p>For each registered subsystem, the following keys are published under
  * "SystemStatus/[subsystemName]": <br>
@@ -54,12 +64,58 @@ public class FaultReporter {
     private List<SelfChecking> hardware = new ArrayList<>();
   }
 
+  /** A Phoenix device's report of whether its own CAN communication is good. */
+  private static class DeviceCANHealth {
+    private final StatusSignal<Boolean> canGood;
+    private final String logKey;
+    private final Alert alert;
+    private final Debouncer badDebouncer =
+        new Debouncer(BAD_CAN_DEBOUNCE_SECS, DebounceType.RISING);
+
+    private DeviceCANHealth(String subsystemName, String label, StatusSignal<Boolean> canGood) {
+      this.canGood = canGood;
+      this.logKey = SYSTEM_STATUS + subsystemName + "/" + label + "/CANGood";
+      this.alert =
+          new Alert(
+              subsystemName + label + "CANGood",
+              subsystemName
+                  + ": ["
+                  + label
+                  + "]: the device reports bad CAN communication; check its wiring and for a"
+                  + " duplicate CAN ID",
+              Alert.Level.HIGH);
+    }
+
+    /** Publishes the device's report and updates its alert. Its signal must be refreshed first. */
+    private void check() {
+      // a device whose report isn't being received is unreachable, which its self-check reports
+      boolean received = canGood.getStatus().isOK();
+      boolean good = canGood.getValue();
+      if (received) {
+        Logger.recordOutput(logKey, good);
+      }
+      alert.set(badDebouncer.calculate(received && !good));
+    }
+  }
+
+  // how often the devices' CAN health is checked; the devices send it at 4 Hz, which
+  // Phoenix6Util.optimizeBusUtilization leaves unchanged
+  private static final double CAN_CHECK_PERIOD_SECS = 0.25;
+  // a device must report bad CAN communication for this long before it is alerted, so that a device
+  // that is booting isn't
+  private static final double BAD_CAN_DEBOUNCE_SECS = 1.0;
+
   private static FaultReporter instance = null;
 
   private static final String CHECK_RAN = "/CheckRan";
   private static final String SYSTEM_STATUS = "SystemStatus/";
 
   private final Map<String, SubsystemFaults> subsystemsFaults = new HashMap<>();
+
+  private final List<DeviceCANHealth> devicesCANHealth = new ArrayList<>();
+  // every device's CAN health signal, refreshed together: from Phoenix 2027, a refresh can span CAN
+  // buses (before, Phoenix rejected signals from more than one bus with InvalidNetwork)
+  private final StatusSignalCollection canHealthSignals = new StatusSignalCollection();
 
   private FaultReporter() {
     setupCallbacks();
@@ -152,6 +208,37 @@ public class FaultReporter {
                     Commands.runOnce(this::checkForFaultsWhenDisabled), Commands.waitSeconds(5.0))
                 .ignoringDisable(true)
                 .withName("check for faults when disabled"));
+    CommandScheduler.getInstance()
+        .schedule(
+            Commands.repeatingSequence(
+                    Commands.runOnce(this::checkCANHealth),
+                    Commands.waitSeconds(CAN_CHECK_PERIOD_SECS))
+                .ignoringDisable(true)
+                .withName("check devices' CAN health"));
+  }
+
+  /**
+   * Monitors the specified Phoenix device's report of whether its own CAN communication is good.
+   *
+   * @param subsystemName the name of the subsystem that the device is associated with
+   * @param label the label of the device
+   * @param canGood the device's IsDeviceCANGood signal
+   */
+  private void monitorCANHealth(String subsystemName, String label, StatusSignal<Boolean> canGood) {
+    devicesCANHealth.add(new DeviceCANHealth(subsystemName, label, canGood));
+    canHealthSignals.addSignals(canGood);
+  }
+
+  /** Checks every registered Phoenix device's report of whether its CAN communication is good. */
+  private void checkCANHealth() {
+    if (devicesCANHealth.isEmpty()) {
+      return;
+    }
+    // don't report errors: an unreachable device is reported by its self-check
+    canHealthSignals.refreshAll(false);
+    for (DeviceCANHealth device : devicesCANHealth) {
+      device.check();
+    }
   }
 
   /**
@@ -169,9 +256,12 @@ public class FaultReporter {
     if (!subsystemFaults.contains(fault)) {
       subsystemFaults.add(fault);
 
+      // an alert's id must be unique (from WPILib 2027, the first argument is the id rather than
+      // the
+      // group), or only one of a subsystem's faults would be shown
       Alert alert =
           new Alert(
-              subsystemName + "system test fault",
+              subsystemName + ": " + fault.description,
               subsystemName + ": " + fault.description,
               fault.isWarning ? Alert.Level.MEDIUM : Alert.Level.HIGH);
       alert.set(true);
@@ -290,6 +380,7 @@ public class FaultReporter {
     SubsystemFaults subsystemFaults =
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingPhoenixMotor(label, phoenixMotor));
+    monitorCANHealth(subsystemName, label, phoenixMotor.getIsDeviceCANGood(false));
     subsystemsFaults.put(subsystemName, subsystemFaults);
 
     Phoenix6Util.registerDevice(phoenixMotor);
@@ -342,6 +433,7 @@ public class FaultReporter {
     SubsystemFaults subsystemFaults =
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingPigeon2(label, pigeon2));
+    monitorCANHealth(subsystemName, label, pigeon2.getIsDeviceCANGood(false));
     subsystemsFaults.put(subsystemName, subsystemFaults);
 
     Phoenix6Util.registerDevice(pigeon2);
@@ -360,6 +452,7 @@ public class FaultReporter {
     SubsystemFaults subsystemFaults =
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingCANCoder(label, canCoder));
+    monitorCANHealth(subsystemName, label, canCoder.getIsDeviceCANGood(false));
     subsystemsFaults.put(subsystemName, subsystemFaults);
 
     Phoenix6Util.registerDevice(canCoder);
@@ -378,6 +471,7 @@ public class FaultReporter {
     SubsystemFaults subsystemFaults =
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingCANRange(label, canRange));
+    monitorCANHealth(subsystemName, label, canRange.getIsDeviceCANGood(false));
     subsystemsFaults.put(subsystemName, subsystemFaults);
 
     Phoenix6Util.registerDevice(canRange);
