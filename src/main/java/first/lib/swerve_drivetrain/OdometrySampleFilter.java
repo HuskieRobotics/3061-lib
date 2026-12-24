@@ -348,7 +348,8 @@ final class OdometrySampleFilter {
 
       if (skidding) {
         displacements =
-            this.removeSkid(displacements, UnitConversions.degreesToRadians(this.getYawChangeDeg(sample)));
+            this.removeSkid(
+                displacements, UnitConversions.degreesToRadians(this.getYawChangeDeg(sample)));
         this.skidCorrectedSampleCount++;
       }
 

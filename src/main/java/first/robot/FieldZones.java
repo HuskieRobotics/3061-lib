@@ -90,7 +90,8 @@ public class FieldZones {
    */
   public static FieldZones getInstance() {
     if (instance == null) {
-      instance = new FieldZones(Logger::getTimestamp, () -> Field2d.getInstance().getAlliance());
+      instance =
+          new FieldZones(Logger::getTimestampNanos, () -> Field2d.getInstance().getAlliance());
     }
     return instance;
   }

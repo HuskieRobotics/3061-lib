@@ -33,7 +33,8 @@ public class ElevatorConstants {
   public static final double ELEVATOR_MASS_KG = 4.5;
   public static final double MAX_HEIGHT_METERS = UnitConversions.inchesToMeters(74);
   public static final double MIN_HEIGHT_METERS = UnitConversions.inchesToMeters(0.0);
-  public static final double LINEAR_POSITION_TOLERANCE_METERS = UnitConversions.inchesToMeters(0.25);
+  public static final double LINEAR_POSITION_TOLERANCE_METERS =
+      UnitConversions.inchesToMeters(0.25);
 
   public static final double ELEVATOR_RAISE_SLOW_VOLTAGE = 2.0;
   public static final double ELEVATOR_LOWERING_SLOW_VOLTAGE = -2.0;

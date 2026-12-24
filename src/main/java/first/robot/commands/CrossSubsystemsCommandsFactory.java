@@ -105,12 +105,11 @@ public class CrossSubsystemsCommandsFactory {
 
     oi.getSimulateCollisionButton()
         .onTrue(
-            Commands.runOnce(
-                () ->
-                    swerveDrivetrain.resetPose(
-                        RobotOdometry.getInstance()
-                            .getEstimatedPose()
-                            .plus(new Transform2d(3.0, 3.0, new Rotation2d())))));
+            Commands.runOnce(() ->
+                swerveDrivetrain.resetPose(
+                    RobotOdometry.getInstance()
+                        .getEstimatedPose()
+                        .plus(new Transform2d(3.0, 3.0, new Rotation2d())))));
 
     configureCrossSubsystemsTriggers(arm, elevator, manipulator, shooter, swerveDrivetrain);
 

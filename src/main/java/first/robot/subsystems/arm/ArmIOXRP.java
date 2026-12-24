@@ -12,7 +12,8 @@ public class ArmIOXRP implements ArmIO {
   @Override
   public void updateInputs(ArmIOInputs inputs) {
     inputs.positionRotations = UnitConversions.degreesToRotations(armMotor.getAngle());
-    inputs.angleMotorReferenceAngleRotations = UnitConversions.degreesToRotations(referenceAngleRotations);
+    inputs.angleMotorReferenceAngleRotations =
+        UnitConversions.degreesToRotations(referenceAngleRotations);
   }
 
   @Override

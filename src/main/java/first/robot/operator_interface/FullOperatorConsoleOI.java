@@ -5,7 +5,7 @@
 package first.robot.operator_interface;
 
 import org.wpilib.command2.button.CommandJoystick;
-import org.wpilib.command2.button.CommandNiDsXboxController;
+import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.button.Trigger;
 
 /**
@@ -19,12 +19,12 @@ public class FullOperatorConsoleOI extends OperatorDashboard {
   private final CommandJoystick rotateJoystick;
   private final Trigger[] rotateJoystickButtons;
 
-  private final CommandNiDsXboxController operatorController;
+  private final CommandXboxController operatorController;
 
   public FullOperatorConsoleOI(int translatePort, int rotatePort, int operatorControllerPort) {
     translateJoystick = new CommandJoystick(translatePort);
     rotateJoystick = new CommandJoystick(rotatePort);
-    operatorController = new CommandNiDsXboxController(operatorControllerPort);
+    operatorController = new CommandXboxController(operatorControllerPort);
 
     // buttons use 1-based indexing such that the index matches the button number; leave index 0 set
     // to null
@@ -97,27 +97,27 @@ public class FullOperatorConsoleOI extends OperatorDashboard {
   // Operator Controller
   @Override
   public Trigger getDrivetrainSystemTest() {
-    return operatorController.back().and(operatorController.b());
+    return operatorController.view().and(operatorController.b());
   }
 
   @Override
   public Trigger getShooterSystemTest() {
-    return operatorController.back().and(operatorController.start());
+    return operatorController.view().and(operatorController.menu());
   }
 
   @Override
   public Trigger getArmSystemTest() {
-    return operatorController.back().and(operatorController.y());
+    return operatorController.view().and(operatorController.y());
   }
 
   @Override
   public Trigger getElevatorSystemTest() {
-    return operatorController.back().and(operatorController.x());
+    return operatorController.view().and(operatorController.x());
   }
 
   @Override
   public Trigger getManipulatorSystemTest() {
-    return operatorController.back().and(operatorController.a());
+    return operatorController.view().and(operatorController.a());
   }
 
   @Override

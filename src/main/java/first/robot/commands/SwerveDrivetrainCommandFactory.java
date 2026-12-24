@@ -103,16 +103,15 @@ public class SwerveDrivetrainCommandFactory {
     // (double), current y (double), and current rotation (Rotation2d)
     oi.getCurrentPoseButton()
         .onTrue(
-            Commands.runOnce(
-                    () ->
-                        System.out.println(
-                            "new Pose2d("
-                                + swerveDrivetrain.getPose().getTranslation().getX()
-                                + ", "
-                                + swerveDrivetrain.getPose().getTranslation().getY()
-                                + ", Rotation2d.fromDegrees("
-                                + swerveDrivetrain.getPose().getRotation().getDegrees()
-                                + "));"))
+            Commands.runOnce(() ->
+                    System.out.println(
+                        "new Pose2d("
+                            + swerveDrivetrain.getPose().getTranslation().getX()
+                            + ", "
+                            + swerveDrivetrain.getPose().getTranslation().getY()
+                            + ", Rotation2d.fromDegrees("
+                            + swerveDrivetrain.getPose().getRotation().getDegrees()
+                            + "));"))
                 .ignoringDisable(true)
                 .withName("print current pose"));
 

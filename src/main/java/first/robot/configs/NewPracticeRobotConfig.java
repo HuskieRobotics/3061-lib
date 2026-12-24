@@ -117,7 +117,8 @@ public class NewPracticeRobotConfig extends RobotConfig {
               UnitConversions.inchesToMeters(-10.969),
               UnitConversions.inchesToMeters(-10.729),
               UnitConversions.inchesToMeters(7.434)),
-          new Rotation3d(0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(-90.0)));
+          new Rotation3d(
+              0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(-90.0)));
 
   // Back left camera
   // x, y, z, pitch, yaw
@@ -128,7 +129,8 @@ public class NewPracticeRobotConfig extends RobotConfig {
               UnitConversions.inchesToMeters(-10.969),
               UnitConversions.inchesToMeters(10.729),
               UnitConversions.inchesToMeters(7.434)),
-          new Rotation3d(0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(90.0)));
+          new Rotation3d(
+              0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(90.0)));
 
   @Override
   public CameraConfig[] getCameraConfigs() {

@@ -15,20 +15,24 @@ public class ArmCommandFactory {
 
     oi.getMoveArmMiddlePositionTrigger()
         .onTrue(
-            new InstantCommand(() -> arm.setAngleRotations(UnitConversions.degreesToRotations(45.0)), arm)
+            new InstantCommand(
+                    () -> arm.setAngleRotations(UnitConversions.degreesToRotations(45.0)), arm)
                 .withName("Move Arm to Middle Position"));
     oi.getMoveArmMiddlePositionTrigger()
         .onFalse(
-            new InstantCommand(() -> arm.setAngleRotations(UnitConversions.degreesToRotations(0.0)), arm)
+            new InstantCommand(
+                    () -> arm.setAngleRotations(UnitConversions.degreesToRotations(0.0)), arm)
                 .withName("Reset Arm to Zero Position"));
 
     oi.getMoveArmHighPositionTrigger()
         .onTrue(
-            new InstantCommand(() -> arm.setAngleRotations(UnitConversions.degreesToRotations(90.0)), arm)
+            new InstantCommand(
+                    () -> arm.setAngleRotations(UnitConversions.degreesToRotations(90.0)), arm)
                 .withName("Move Arm to High Position"));
     oi.getMoveArmHighPositionTrigger()
         .onFalse(
-            new InstantCommand(() -> arm.setAngleRotations(UnitConversions.degreesToRotations(0.0)), arm)
+            new InstantCommand(
+                    () -> arm.setAngleRotations(UnitConversions.degreesToRotations(0.0)), arm)
                 .withName("Reset Arm to Zero Position"));
 
     // Register this subsystem's system check command with the fault reporter. The system check

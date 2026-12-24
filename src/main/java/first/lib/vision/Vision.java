@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
@@ -53,8 +52,9 @@ public class Vision extends SubsystemBase {
   private final ObjDetectVisionIOInputsAutoLogged[] objDetectInputs;
 
   private final Debouncer fmsAttachedDebouncer = new Debouncer(3.0, DebounceType.RISING);
-  private final LoggedNetworkBoolean recordingRequest =
-      new LoggedNetworkBoolean("/Vision/Enable Recording", false);
+  // always published, even when not in tuning mode, so that video can be recorded without the FMS
+  private final LoggedTunableBoolean recordingRequest =
+      new LoggedTunableBoolean("Vision/Enable Recording", false, true);
 
   private double[] lastTimestamps;
   private int[] cyclesWithNoResults;
@@ -230,11 +230,10 @@ public class Vision extends SubsystemBase {
             Commands.runOnce(cameraTransformCalibrator::start),
             Commands.waitSeconds(CAMERA_CALIBRATION_DURATION_SECS),
             Commands.runOnce(cameraTransformCalibrator::finish))
-        .finallyDo(
-            () -> {
-              cameraTransformCalibrator.stop();
-              calibrateCameraTransformsButton.set(false);
-            })
+        .finallyDo(() -> {
+          cameraTransformCalibrator.stop();
+          calibrateCameraTransformsButton.set(false);
+        })
         .ignoringDisable(true)
         .withName("CalibrateCameraTransforms");
   }

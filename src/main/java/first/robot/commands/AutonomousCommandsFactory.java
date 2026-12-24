@@ -263,9 +263,8 @@ public class AutonomousCommandsFactory {
     return Commands.sequence(
             Commands.runOnce(drivetrain::captureInitialConditions),
             resetPathCommand,
-            Commands.runOnce(
-                () ->
-                    drivetrain.pointWheelsAt(path.getInitialModuleDirection(drivetrain::getPose))),
+            Commands.runOnce(() ->
+                drivetrain.pointWheelsAt(path.getInitialModuleDirection(drivetrain::getPose))),
             drivetrain.getPathBuilder().build(path))
         .withName(autoName);
   }
@@ -287,14 +286,13 @@ public class AutonomousCommandsFactory {
   }
 
   private Command setStartingPoseForAuto(Pose2d startingPose, SwerveDrivetrain drivetrain) {
-    return Commands.runOnce(
-        () -> {
-          Pose2d pose = startingPose;
-          if (drivetrain.shouldFlipAutoPath()) {
-            pose = FlippingUtil.flipFieldPose(startingPose);
-          }
-          drivetrain.resetPose(pose);
-        });
+    return Commands.runOnce(() -> {
+      Pose2d pose = startingPose;
+      if (drivetrain.shouldFlipAutoPath()) {
+        pose = FlippingUtil.flipFieldPose(startingPose);
+      }
+      drivetrain.resetPose(pose);
+    });
   }
 
   public void setPathFollowingTargetPose(Pose2d pose) {

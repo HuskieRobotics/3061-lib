@@ -197,13 +197,12 @@ public abstract class LEDs extends SubsystemBase {
     }
 
     loadingNotifier =
-        new Notifier(
-            () -> {
-              synchronized (this) {
-                apply(Section.FULL, LOADING_PATTERN);
-                this.updateLEDs();
-              }
-            });
+        new Notifier(() -> {
+          synchronized (this) {
+            apply(Section.FULL, LOADING_PATTERN);
+            this.updateLEDs();
+          }
+        });
     loadingNotifier.startPeriodic(0.02);
   }
 

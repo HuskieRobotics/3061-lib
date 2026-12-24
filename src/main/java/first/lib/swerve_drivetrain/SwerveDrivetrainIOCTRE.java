@@ -9,15 +9,18 @@ import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.Utils;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
+import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.TorqueCurrentFOC;
 import com.ctre.phoenix6.hardware.CANcoder;
+import com.ctre.phoenix6.hardware.Pigeon2;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.DeviceEnableValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.swerve.SwerveDrivetrain;
 import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
+import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants.PigeonArrangement;
 import com.ctre.phoenix6.swerve.SwerveModule;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants.ClosedLoopOutputType;
@@ -60,7 +63,7 @@ import org.wpilib.units.measure.Voltage;
 import org.wpilib.util.Alert;
 
 @java.lang.SuppressWarnings({"java:S1450"})
-public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, CANcoder>
+public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, CANcoder, Pigeon2>
     implements SwerveDrivetrainIO {
 
   static class CustomSlotGains extends Slot0Configs {
@@ -169,11 +172,13 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   private static final Voltage STEER_FRICTION_VOLTAGE = Volts.of(0.2);
   private static final Voltage DRIVE_FRICTION_VOLTAGE = Volts.of(0.2);
 
-  private static final SwerveDrivetrainConstants drivetrainConstants =
-      new SwerveDrivetrainConstants()
-          .withPigeon2Id(RobotConfig.getInstance().getGyroCANID())
+  // Phoenix assumes a Pigeon 3 unless told otherwise
+  private static final SwerveDrivetrainConstants<Pigeon2Configuration> drivetrainConstants =
+      new SwerveDrivetrainConstants<Pigeon2Configuration>()
+          .withPigeonType(PigeonArrangement.Pigeon2)
+          .withPigeonId(RobotConfig.getInstance().getGyroCANID())
           .withNetwork(RobotConfig.getInstance().getCANBus())
-          .withPigeon2Configs(RobotConfig.getInstance().getPigeonConfigForSwerveDrivetrain());
+          .withPigeonConfigs(RobotConfig.getInstance().getPigeonConfigForSwerveDrivetrain());
 
   private static final SwerveModuleConstantsFactory<
           TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>
@@ -490,6 +495,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
         TalonFX::new,
         TalonFX::new,
         CANcoder::new,
+        Pigeon2::new,
         drivetrainConstants,
         RobotConfig.getInstance().getOdometryUpdateFrequency(),
         frontLeft,
@@ -522,9 +528,9 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     // always define 0° (towards the red alliance) as "forward"; the Drivetrain subsystem handles
     //  the definition of forward based on the current alliance
     this.driveFacingAngleRequest.ForwardPerspective =
-        SwerveRequest.ForwardPerspectiveValue.BlueAlliance;
+        SwerveRequest.ForwardPerspectiveValue.RedAlliance;
     this.driveFieldCentricRequest.ForwardPerspective =
-        SwerveRequest.ForwardPerspectiveValue.BlueAlliance;
+        SwerveRequest.ForwardPerspectiveValue.RedAlliance;
 
     // create queues for updates from CTRE's odometry thread; size them to hold
     // ODOMETRY_QUEUE_CAPACITY_SECONDS worth of samples so that a loop overrun does not overflow
@@ -545,7 +551,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
 
     this.registerTelemetry(this::updateTelemetry);
 
-    this.odometryYawStatusSignal = this.getPigeon2().getYaw().clone();
+    this.odometryYawStatusSignal = this.getPigeon().getYaw().clone();
 
     // log the yaw signal's update frequency once to confirm that the yaw is sent at least as often
     // as the odometry loop runs; otherwise, consecutive continuous yaw samples repeat a value
@@ -557,18 +563,18 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
         "Drivetrain: Pigeon yaw update frequency %.1f Hz; odometry frequency %.1f Hz%n",
         yawUpdateFrequencyHz, this.getOdometryFrequency());
 
-    this.yawStatusSignal = this.getPigeon2().getYaw();
-    this.rollStatusSignal = this.getPigeon2().getRoll();
-    this.pitchStatusSignal = this.getPigeon2().getPitch();
-    this.xAccelStatusSignal = this.getPigeon2().getAccelerationX();
-    this.yAccelStatusSignal = this.getPigeon2().getAccelerationY();
-    this.zAccelStatusSignal = this.getPigeon2().getAccelerationZ();
-    this.xGravityStatusSignal = this.getPigeon2().getGravityVectorX();
-    this.yGravityStatusSignal = this.getPigeon2().getGravityVectorY();
-    this.zGravityStatusSignal = this.getPigeon2().getGravityVectorZ();
+    this.yawStatusSignal = this.getPigeon().getYaw();
+    this.rollStatusSignal = this.getPigeon().getRoll();
+    this.pitchStatusSignal = this.getPigeon().getPitch();
+    this.xAccelStatusSignal = this.getPigeon().getAccelerationX();
+    this.yAccelStatusSignal = this.getPigeon().getAccelerationY();
+    this.zAccelStatusSignal = this.getPigeon().getAccelerationZ();
+    this.xGravityStatusSignal = this.getPigeon().getGravityVectorX();
+    this.yGravityStatusSignal = this.getPigeon().getGravityVectorY();
+    this.zGravityStatusSignal = this.getPigeon().getGravityVectorZ();
 
     Phoenix6Util.registerSignals(
-        this.getPigeon2().getNetwork(),
+        this.getPigeon().getNetwork(),
         yawStatusSignal,
         rollStatusSignal,
         pitchStatusSignal,
@@ -581,7 +587,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
 
     // register all drivetrain-related devices with FaultReporter; the drive and steer motors are
     // in separate energy groups so that their current limits can be tuned separately
-    FaultReporter.getInstance().registerHardware(SUBSYSTEM_NAME, "Pigeon", this.getPigeon2());
+    FaultReporter.getInstance().registerHardware(SUBSYSTEM_NAME, "Pigeon", this.getPigeon());
     String[] moduleLabels = {"FL", "FR", "BL", "BR"};
     for (int i = 0; i < moduleLabels.length; i++) {
       SwerveModule<TalonFX, TalonFX, CANcoder> module = this.getModule(i);
@@ -1078,13 +1084,13 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   public void applySysIdCharacterization(SysIDCharacterizationMode mode, double value) {
     switch (mode) {
       case TRANSLATION_VOLTS:
-        this.setControl(this.translationCharacterizationVolts.withVolts(value));
+        this.setControl(this.translationCharacterizationVolts.withVoltage(value));
         break;
       case TRANSLATION_CURRENT:
         this.setControl(this.translationCharacterizationCurrent.withTorqueCurrent(value));
         break;
       case STEER_VOLTS:
-        this.setControl(this.steerCharacterizationVolts.withVolts(value));
+        this.setControl(this.steerCharacterizationVolts.withVoltage(value));
         break;
       case STEER_CURRENT:
         this.setControl(this.steerCharacterizationCurrent.withTorqueCurrent(value));
@@ -1106,19 +1112,16 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   public void setBrakeMode(boolean enableDrive, boolean enableSteer) {
     // Change the neutral mode configuration in a separate thread since changing the configuration
     // of a CTRE device may take a significant amount of time (~200 ms).
-    brakeModeExecutor.execute(
-        () -> {
-          for (SwerveModule<TalonFX, TalonFX, CANcoder> swerveModule : this.getModules()) {
-            swerveModule
-                .getDriveMotor()
-                .configNeutralMode(
-                    enableDrive ? NeutralModeValue.Brake : NeutralModeValue.Coast, 0.25);
-            swerveModule
-                .getSteerMotor()
-                .configNeutralMode(
-                    enableSteer ? NeutralModeValue.Brake : NeutralModeValue.Coast, 0.25);
-          }
-        });
+    brakeModeExecutor.execute(() -> {
+      for (SwerveModule<TalonFX, TalonFX, CANcoder> swerveModule : this.getModules()) {
+        swerveModule
+            .getDriveMotor()
+            .configNeutralMode(enableDrive ? NeutralModeValue.Brake : NeutralModeValue.Coast, 0.25);
+        swerveModule
+            .getSteerMotor()
+            .configNeutralMode(enableSteer ? NeutralModeValue.Brake : NeutralModeValue.Coast, 0.25);
+      }
+    });
   }
 
   /**
@@ -1172,15 +1175,14 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
 
     /* Run simulation at a faster rate so PID gains behave more reasonably */
     Notifier simNotifier =
-        new Notifier(
-            () -> {
-              final double currentTime = Utils.getCurrentTimeSeconds();
-              double deltaTime = currentTime - lastSimTime;
-              lastSimTime = currentTime;
+        new Notifier(() -> {
+          final double currentTime = Utils.getCurrentTimeSeconds();
+          double deltaTime = currentTime - lastSimTime;
+          lastSimTime = currentTime;
 
-              /* use the measured time delta, get battery voltage from WPILib */
-              updateSimState(deltaTime, RobotController.getBatteryVoltage());
-            });
+          /* use the measured time delta, get battery voltage from WPILib */
+          updateSimState(deltaTime, RobotController.getBatteryVoltage());
+        });
     simNotifier.startPeriodic(SIM_LOOP_PERIOD);
   }
 }

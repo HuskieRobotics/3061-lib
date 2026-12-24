@@ -16,19 +16,22 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
+import org.wpilib.tunable.TunableDouble;
+import org.wpilib.tunable.Tunables;
 
 /**
  * Class for a tunable number. Gets value from dashboard in tuning mode, returns default if not or
  * value not in dashboard.
  */
 public class LoggedTunableNumber implements DoubleSupplier {
+  // WPILib publishes tunables under /Tunables, so this one is /Tunables/Tuning/<dashboardKey>; and
+  // AdvantageKit logs and replays them under TunableInputs
   private static final String TABLE_KEY = "/Tuning";
 
   private final String key;
   private boolean hasDefault = false;
   private double defaultValue;
-  private LoggedNetworkNumber dashboardNumber;
+  private TunableDouble dashboardNumber;
   private Map<Integer, Double> lastHasChangedValues = new HashMap<>();
 
   /**
@@ -61,7 +64,7 @@ public class LoggedTunableNumber implements DoubleSupplier {
       hasDefault = true;
       this.defaultValue = defaultValue;
       if (TUNING_MODE) {
-        dashboardNumber = new LoggedNetworkNumber(key, defaultValue);
+        dashboardNumber = Tunables.addDouble(key, defaultValue);
       }
     }
   }

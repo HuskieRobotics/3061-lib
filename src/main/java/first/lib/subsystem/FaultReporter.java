@@ -131,20 +131,18 @@ public class FaultReporter {
   private Command wrapSystemCheckCommand(String subsystemName, Command systemCheckCommand) {
     String statusTable = SYSTEM_STATUS + subsystemName;
     return Commands.sequence(
-        Commands.runOnce(
-            () -> {
-              Logger.recordOutput(statusTable + CHECK_RAN, false);
-              clearFaults(subsystemName);
-            }),
+        Commands.runOnce(() -> {
+          Logger.recordOutput(statusTable + CHECK_RAN, false);
+          clearFaults(subsystemName);
+        }),
         systemCheckCommand,
-        Commands.runOnce(
-            () -> {
-              SubsystemFaults subsystemFaults = subsystemsFaults.get(subsystemName);
-              SystemStatus status = getSystemStatus(subsystemFaults.faults);
-              Logger.recordOutput(statusTable + "/Status", status.name());
-              Logger.recordOutput(statusTable + "/SystemOK", status == SystemStatus.OK);
-              Logger.recordOutput(statusTable + CHECK_RAN, true);
-            }));
+        Commands.runOnce(() -> {
+          SubsystemFaults subsystemFaults = subsystemsFaults.get(subsystemName);
+          SystemStatus status = getSystemStatus(subsystemFaults.faults);
+          Logger.recordOutput(statusTable + "/Status", status.name());
+          Logger.recordOutput(statusTable + "/SystemOK", status == SystemStatus.OK);
+          Logger.recordOutput(statusTable + CHECK_RAN, true);
+        }));
   }
 
   private void setupCallbacks() {

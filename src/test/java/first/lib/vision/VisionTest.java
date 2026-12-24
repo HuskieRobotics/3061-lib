@@ -21,6 +21,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.HAL;
@@ -154,7 +155,7 @@ class VisionTest {
     assertTrue(HAL.initialize());
     new TestRobotConfig();
     RobotOdometry.setInstance(odometry);
-    DriverStationBackend.observeUserProgramStarting();
+    RobotState.observeUserProgramStarting();
     SimHooks.pauseTiming();
     // start well after time zero, so that no observation is from before the robot started
     SimHooks.stepTiming(5.0);

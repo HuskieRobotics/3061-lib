@@ -480,7 +480,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     // the pose estimator's baseline is the integrated module positions; refer to resetPose
     this.odometry.resetPose(
-        Rotation2d.fromRadians(UnitConversions.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
+        Rotation2d.fromRadians(
+            UnitConversions.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
         this.odometryFilter.getIntegratedModulePositions(),
         zeroedPose);
   }
@@ -1571,66 +1572,64 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                 Commands.run(() -> this.drive(0.0, 0.0, -Math.PI, false, false), this),
                 Commands.waitSeconds(1)
                     .andThen(
-                        Commands.runOnce(
-                            () -> {
-                              checkSwerveModule(
-                                  0,
-                                  UnitConversions.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  1,
-                                  UnitConversions.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  2,
-                                  UnitConversions.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  3,
-                                  UnitConversions.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                            })))
+                        Commands.runOnce(() -> {
+                          checkSwerveModule(
+                              0,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              1,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              2,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              3,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                        })))
             .withTimeout(1);
       case COUNTERCLOCKWISE:
         return Commands.parallel(
                 Commands.run(() -> this.drive(0.0, 0.0, Math.PI, false, false), this),
                 Commands.waitSeconds(1)
                     .andThen(
-                        Commands.runOnce(
-                            () -> {
-                              checkSwerveModule(
-                                  0,
-                                  UnitConversions.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  1,
-                                  UnitConversions.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  2,
-                                  UnitConversions.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  3,
-                                  UnitConversions.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                            })))
+                        Commands.runOnce(() -> {
+                          checkSwerveModule(
+                              0,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              1,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              2,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              3,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                        })))
             .withTimeout(1);
       default:
         xVelocityMPS = 0.0;
@@ -1653,17 +1652,16 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                 this),
             Commands.waitSeconds(1)
                 .andThen(
-                    Commands.runOnce(
-                        () -> {
-                          for (int i = 0; i < this.inputs.swerve.length; i++) {
-                            checkSwerveModule(
-                                i,
-                                angleTargetRot,
-                                SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                velocityTargetMPS,
-                                SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                          }
-                        })))
+                    Commands.runOnce(() -> {
+                      for (int i = 0; i < this.inputs.swerve.length; i++) {
+                        checkSwerveModule(
+                            i,
+                            angleTargetRot,
+                            SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                            velocityTargetMPS,
+                            SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                      }
+                    })))
         .withTimeout(2);
   }
 

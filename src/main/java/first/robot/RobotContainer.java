@@ -19,7 +19,6 @@ import first.lib.vision.Vision;
 import first.lib.vision.VisionIO;
 import first.lib.vision.VisionIONorthstar;
 import first.lib.vision.VisionIONorthstarSim;
-import first.lib.vision.VisionIOPhotonVision;
 import first.robot.Constants.Mode;
 import first.robot.commands.ArmCommandFactory;
 import first.robot.commands.AutonomousCommandsFactory;
@@ -32,7 +31,6 @@ import first.robot.configs.NewPracticeRobotConfig;
 import first.robot.configs.NorthstarTestPlatformConfig;
 import first.robot.configs.PracticeBoardConfig;
 import first.robot.configs.SavannaRobotConfig;
-import first.robot.configs.VisionTestPlatformConfig;
 import first.robot.configs.XRPRobotConfig;
 import first.robot.operator_interface.OISelector;
 import first.robot.operator_interface.OperatorInterface;
@@ -47,13 +45,14 @@ import first.robot.subsystems.shooter.Shooter;
 import first.robot.subsystems.shooter.ShooterIO;
 import first.robot.visualizations.RobotVisualization;
 import java.util.Optional;
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.tunable.TunableDouble;
+import org.wpilib.tunable.Tunables;
 import org.wpilib.util.Alert;
 
 /**
@@ -75,10 +74,9 @@ public class RobotContainer {
   private Shooter shooter;
   private RobotVisualization visualization;
 
-  private final LoggedNetworkNumber endgameAlert1 =
-      new LoggedNetworkNumber("/Tuning/Endgame Alert #1", 20.0);
-  private final LoggedNetworkNumber endgameAlert2 =
-      new LoggedNetworkNumber("/Tuning/Endgame Alert #2", 10.0);
+  // published under /Tunables, and logged and replayed by AdvantageKit under TunableInputs
+  private final TunableDouble endgameAlert1 = Tunables.addDouble("/Tuning/Endgame Alert #1", 20.0);
+  private final TunableDouble endgameAlert2 = Tunables.addDouble("/Tuning/Endgame Alert #2", 10.0);
 
   private Alert tuningAlert = new Alert("tuningMode", "Tuning mode enabled", Alert.Level.LOW);
 
@@ -125,11 +123,6 @@ public class RobotContainer {
         case ROBOT_PRACTICE_BOARD:
           {
             createPracticeBoardSubsystems();
-            break;
-          }
-        case ROBOT_VISION_TEST_PLATFORM:
-          {
-            createVisionTestPlatformSubsystems();
             break;
           }
         case ROBOT_NORTHSTAR_TEST_PLATFORM:
@@ -202,9 +195,6 @@ public class RobotContainer {
         break;
       case ROBOT_PRACTICE_BOARD:
         config = new PracticeBoardConfig();
-        break;
-      case ROBOT_VISION_TEST_PLATFORM:
-        config = new VisionTestPlatformConfig();
         break;
       case ROBOT_NORTHSTAR_TEST_PLATFORM:
         config = new NorthstarTestPlatformConfig();
@@ -385,19 +375,17 @@ public class RobotContainer {
     }
 
     // Endgame alerts
-    new Trigger(
-            () ->
-                RobotBase.isTeleopEnabled()
-                    && MatchState.getMatchTime() > 0.0
-                    && MatchState.getMatchTime() <= Math.round(endgameAlert1.get()))
+    new Trigger(() ->
+        RobotBase.isTeleopEnabled()
+            && MatchState.getMatchTime() > 0.0
+            && MatchState.getMatchTime() <= Math.round(endgameAlert1.get()))
         .onTrue(
             Commands.run(() -> LEDs.getInstance().requestState(LEDs.States.ENDGAME_ALERT))
                 .withTimeout(1));
-    new Trigger(
-            () ->
-                RobotBase.isTeleopEnabled()
-                    && MatchState.getMatchTime() > 0.0
-                    && MatchState.getMatchTime() <= Math.round(endgameAlert2.get()))
+    new Trigger(() ->
+        RobotBase.isTeleopEnabled()
+            && MatchState.getMatchTime() > 0.0
+            && MatchState.getMatchTime() <= Math.round(endgameAlert2.get()))
         .onTrue(
             Commands.sequence(
                 Commands.run(() -> LEDs.getInstance().requestState(LEDs.States.ENDGAME_ALERT))

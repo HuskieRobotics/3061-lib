@@ -143,7 +143,11 @@ if (project.hasProperty('jvmDiagnostics')) {
 // which git ignores; delete a copy to get the default again.
 tasks.register('installSimGuiDefaults') {
     doLast {
-        ['simgui.json', 'simgui-window.json', 'simgui-ds.json'].each { name ->
+        [
+            'simgui.json',
+            'simgui-window.json',
+            'simgui-ds.json'
+        ].each { name ->
             def target = file(name)
             if (!target.exists()) {
                 java.nio.file.Files.copy(file("sim/$name").toPath(), target.toPath())
@@ -183,18 +187,20 @@ tasks.withType(JavaCompile) {
 // Create version file
 project.compileJava.dependsOn(createVersionFile)
 gversion {
-    srcDir       = "src/main/java/"
+    srcDir = "src/main/java/"
     classPackage = "first.robot"
-    className    = "BuildConstants"
-    dateFormat   = "yyyy-MM-dd HH:mm:ss z"
-    timeZone     = "America/Chicago"
-    indent       = "  "
+    className = "BuildConstants"
+    dateFormat = "yyyy-MM-dd HH:mm:ss z"
+    timeZone = "America/Chicago"
+    indent = "  "
 }
 
 // Create commit with working changes on event branches
 tasks.register("eventDeploy") {
     doLast {
-        if (project.gradle.startParameter.taskNames.any({ it.toLowerCase().contains("deploy") })) {
+        if (project.gradle.startParameter.taskNames.any({
+                    it.toLowerCase().contains("deploy")
+                })) {
             def branchPrefix = "event"
             def branch = providers.exec {
                 workingDir(projectDir)

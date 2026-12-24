@@ -45,7 +45,6 @@ class RobotConfigTest {
             new NewPracticeRobotConfig(),
             new SavannaRobotConfig(),
             new PracticeBoardConfig(),
-            new VisionTestPlatformConfig(),
             new NorthstarTestPlatformConfig(),
             new XRPRobotConfig())
         .map(config -> Named.of(config.getClass().getSimpleName(), config));

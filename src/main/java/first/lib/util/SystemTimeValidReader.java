@@ -16,20 +16,19 @@ public class SystemTimeValidReader {
   public static void start() {
     if (thread != null) return;
     thread =
-        new Thread(
-            () -> {
-              while (true) {
-                boolean readyNew = RobotController.isSystemTimeValid();
-                synchronized (SystemTimeValidReader.class) {
-                  ready = readyNew;
-                }
-                try {
-                  Thread.sleep(3000);
-                } catch (InterruptedException e) {
-                  e.printStackTrace();
-                }
-              }
-            });
+        new Thread(() -> {
+          while (true) {
+            boolean readyNew = RobotController.isSystemTimeValid();
+            synchronized (SystemTimeValidReader.class) {
+              ready = readyNew;
+            }
+            try {
+              Thread.sleep(3000);
+            } catch (InterruptedException e) {
+              e.printStackTrace();
+            }
+          }
+        });
     thread.setName("SystemTimeValidReader");
     thread.start();
   }

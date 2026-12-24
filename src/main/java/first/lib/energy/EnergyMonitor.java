@@ -318,7 +318,7 @@ public class EnergyMonitor extends SubsystemBase {
 
     // use the actual time since the previous loop, which is longer than the nominal loop period if
     // the loop overruns
-    long timestampNanos = Logger.getTimestamp();
+    long timestampNanos = Logger.getTimestampNanos();
     double periodSecs =
         lastTimestampNanos < 0 ? 0.0 : (timestampNanos - lastTimestampNanos) / 1.0e9;
     lastTimestampNanos = timestampNanos;

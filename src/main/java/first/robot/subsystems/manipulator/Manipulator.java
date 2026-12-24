@@ -345,28 +345,26 @@ public class Manipulator extends SubsystemBase {
     return Commands.sequence(
             Commands.runOnce(() -> io.setManipulatorVoltage(3.6)),
             Commands.waitSeconds(1.0),
-            Commands.runOnce(
-                () -> {
-                  if (inputs.manipulatorVelocityRPS < 2.0) {
-                    FaultReporter.getInstance()
-                        .addFault(
-                            SUBSYSTEM_NAME,
-                            "[System Check] Manipulator motor not moving as fast as expected",
-                            false);
-                  }
-                }),
+            Commands.runOnce(() -> {
+              if (inputs.manipulatorVelocityRPS < 2.0) {
+                FaultReporter.getInstance()
+                    .addFault(
+                        SUBSYSTEM_NAME,
+                        "[System Check] Manipulator motor not moving as fast as expected",
+                        false);
+              }
+            }),
             Commands.runOnce(() -> io.setManipulatorVoltage(-2.4)),
             Commands.waitSeconds(1.0),
-            Commands.runOnce(
-                () -> {
-                  if (inputs.manipulatorVelocityRPS > -2.0) {
-                    FaultReporter.getInstance()
-                        .addFault(
-                            SUBSYSTEM_NAME,
-                            "[System Check] Manipulator motor moving too slow or in the wrong direction",
-                            false);
-                  }
-                }))
+            Commands.runOnce(() -> {
+              if (inputs.manipulatorVelocityRPS > -2.0) {
+                FaultReporter.getInstance()
+                    .addFault(
+                        SUBSYSTEM_NAME,
+                        "[System Check] Manipulator motor moving too slow or in the wrong direction",
+                        false);
+              }
+            }))
         .andThen(Commands.runOnce(() -> io.setManipulatorVoltage(0.0)));
   }
 }

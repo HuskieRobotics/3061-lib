@@ -65,12 +65,11 @@ public class CharacterizationCommands {
             Commands.waitSeconds(1.0),
 
             // Record starting measurement
-            Commands.runOnce(
-                () -> {
-                  state.positions = drive.getWheelRadiusCharacterizationPosition();
-                  state.lastAngle = Rotation2d.fromDegrees(drive.getYawDeg());
-                  state.gyroDelta = 0.0;
-                }),
+            Commands.runOnce(() -> {
+              state.positions = drive.getWheelRadiusCharacterizationPosition();
+              state.lastAngle = Rotation2d.fromDegrees(drive.getYawDeg());
+              state.gyroDelta = 0.0;
+            }),
 
             // Update gyro delta and log the running estimate
             Commands.run(
@@ -99,28 +98,27 @@ public class CharacterizationCommands {
                       }
                     })
                 // When cancelled, calculate and print results
-                .finallyDo(
-                    () -> {
-                      WheelRadiusResult result =
-                          computeResult(
-                              state.positions,
-                              drive.getWheelRadiusCharacterizationPosition(),
-                              state.gyroDelta);
+                .finallyDo(() -> {
+                  WheelRadiusResult result =
+                      computeResult(
+                          state.positions,
+                          drive.getWheelRadiusCharacterizationPosition(),
+                          state.gyroDelta);
 
-                      NumberFormat formatter = new DecimalFormat("#0.000000");
-                      System.out.println(
-                          "********** Wheel Radius Characterization Results **********");
-                      System.out.println(
-                          "\tWheel Delta: " + formatter.format(result.wheelDelta()) + " radians");
-                      System.out.println(
-                          "\tGyro Delta: " + formatter.format(result.gyroDelta()) + " radians");
-                      System.out.println(
-                          "\tWheel Radius: "
-                              + formatter.format(result.wheelRadiusMeters())
-                              + " meters, "
-                              + formatter.format(UnitConversions.metersToInches(result.wheelRadiusMeters()))
-                              + " inches");
-                    })));
+                  NumberFormat formatter = new DecimalFormat("#0.000000");
+                  System.out.println("********** Wheel Radius Characterization Results **********");
+                  System.out.println(
+                      "\tWheel Delta: " + formatter.format(result.wheelDelta()) + " radians");
+                  System.out.println(
+                      "\tGyro Delta: " + formatter.format(result.gyroDelta()) + " radians");
+                  System.out.println(
+                      "\tWheel Radius: "
+                          + formatter.format(result.wheelRadiusMeters())
+                          + " meters, "
+                          + formatter.format(
+                              UnitConversions.metersToInches(result.wheelRadiusMeters()))
+                          + " inches");
+                })));
   }
 
   /**

@@ -33,7 +33,8 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
               UnitConversions.inchesToMeters(-8.969),
               UnitConversions.inchesToMeters(-11.729),
               UnitConversions.inchesToMeters(7.434)),
-          new Rotation3d(0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(-90.0)));
+          new Rotation3d(
+              0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(-90.0)));
 
   // Back left camera
   // x, y, z, pitch, yaw
@@ -43,7 +44,8 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
               UnitConversions.inchesToMeters(-8.969),
               UnitConversions.inchesToMeters(11.729),
               UnitConversions.inchesToMeters(7.434)),
-          new Rotation3d(0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(90.0)));
+          new Rotation3d(
+              0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(90.0)));
 
   // Back center left camera
   // x, y, z, pitch, yaw
@@ -53,7 +55,10 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
               UnitConversions.inchesToMeters(-11.5),
               UnitConversions.inchesToMeters(6.1725),
               UnitConversions.inchesToMeters(11.569)),
-          new Rotation3d(0, UnitConversions.degreesToRadians(-10.00), UnitConversions.degreesToRadians(160.0)));
+          new Rotation3d(
+              0,
+              UnitConversions.degreesToRadians(-10.00),
+              UnitConversions.degreesToRadians(160.0)));
 
   // Back center right camera
   // x, y, z, pitch, yaw
@@ -63,7 +68,10 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
               UnitConversions.inchesToMeters(-11.5),
               UnitConversions.inchesToMeters(4.0415),
               UnitConversions.inchesToMeters(11.569)),
-          new Rotation3d(0, UnitConversions.degreesToRadians(-10.00), UnitConversions.degreesToRadians(200.0)));
+          new Rotation3d(
+              0,
+              UnitConversions.degreesToRadians(-10.00),
+              UnitConversions.degreesToRadians(200.0)));
 
   // use AprilTag ID 13 for empirical determination of the robot-to-camera transform
   private static final Pose3d ROBOT_TO_TAG_13_BACK_CAMERAS =
