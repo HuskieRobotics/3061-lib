@@ -25,12 +25,9 @@
         "LD_LIBRARY_PATH": "${workspaceFolder}/build/jni/release",
         "DYLD_LIBRARY_PATH": "${workspaceFolder}/build/jni/release"
       }
-    },
-    null
+    }
   ],
   "java.test.defaultConfig": "WPIlibUnitTests",
-  "spotlessGradle.format.enable": true,
-  "spotlessGradle.diagnostics.enable": false,
   "java.import.gradle.annotationProcessing.enabled": false,
   "java.completion.favoriteStaticMembers": [
     "org.junit.Assert.*",
@@ -60,20 +57,26 @@
     "javax.smartcardio.*",
     "org.wpilib.math.proto.*",
     "org.wpilib.math.**.proto.*",
-    "org.wpilib.math.**.struct.*",
-    null
+    "org.wpilib.math.**.struct.*"
   ],
   "java.debug.settings.enableRunDebugCodeLens": false,
   "java.dependency.enableDependencyCheckup": false,
   "editor.codeActionsOnSave": {
     "source.fixAll.spotlessGradle": "explicit"
   },
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
   "editor.defaultFormatter": "richardwillis.vscode-spotless-gradle",
+  "spotlessGradle.format.enable": true,
+  "spotlessGradle.diagnostics.enable": false,
   "[json]": {
     "editor.defaultFormatter": "richardwillis.vscode-spotless-gradle"
   },
   "[java]": {
     "editor.defaultFormatter": "richardwillis.vscode-spotless-gradle"
+  },
+  "[groovy]": {
+    "editor.tabSize": 4
   },
   "cSpell.enabledFileTypes": {
     "*": true,
@@ -160,7 +163,6 @@
     "timebase",
     "TRACKWIDTH",
     "tunables",
-    "uncomitted",
     "untilt",
     "untilting",
     "Vandermonde",

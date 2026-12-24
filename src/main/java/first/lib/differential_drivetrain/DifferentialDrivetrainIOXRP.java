@@ -5,7 +5,7 @@ import static first.robot.Constants.LOOP_PERIOD_SECS;
 
 import first.lib.RobotConfig;
 import org.wpilib.drive.DifferentialDrive;
-import org.wpilib.hardware.rotation.Encoder;
+import org.wpilib.hardware.rotation.QuadratureEncoder;
 import org.wpilib.math.filter.LinearFilter;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.units.measure.Force;
@@ -21,8 +21,8 @@ public class DifferentialDrivetrainIOXRP implements DifferentialDrivetrainIO {
 
   // The XRP has onboard encoders that are hardcoded
   // to use DIO pins 4/5 and 6/7 for the left and right
-  private final Encoder leftEncoder = new Encoder(4, 5);
-  private final Encoder rightEncoder = new Encoder(6, 7);
+  private final QuadratureEncoder leftEncoder = new QuadratureEncoder(4, 5);
+  private final QuadratureEncoder rightEncoder = new QuadratureEncoder(6, 7);
 
   // Set up the differential drive controller
   private final DifferentialDrive diffDrive =

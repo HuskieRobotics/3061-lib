@@ -308,27 +308,6 @@ public class RobotContainer {
     visualization = new RobotVisualization(elevator);
   }
 
-  private void createVisionTestPlatformSubsystems() {
-    // change the following to connect the subsystem being tested to actual hardware
-    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
-
-    CameraConfig[] cameraConfigs = config.getCameraConfigs();
-    VisionIO[] visionIOs = new VisionIO[cameraConfigs.length];
-    for (int i = 0; i < visionIOs.length; i++) {
-      visionIOs[i] =
-          new VisionIOPhotonVision(
-              cameraConfigs[i].id(), FieldConstants.defaultAprilTagType.getLayout());
-    }
-    vision = new Vision(visionIOs);
-
-    // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
-    visualization = new RobotVisualization(elevator);
-  }
-
   private void createNorthstarTestPlatformSubsystems() {
     // change the following to connect the subsystem being tested to actual hardware
     swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
@@ -475,7 +454,7 @@ public class RobotContainer {
     FieldZones.getInstance().update();
   }
 
-  public void autonomousInit() {
+  public void autonomousStart() {
     // add robot-wide code here that will be executed when autonomous starts
   }
 
@@ -489,7 +468,7 @@ public class RobotContainer {
     }
   }
 
-  public void teleopInit() {
+  public void teleopStart() {
     // check if the alliance color has changed based on the FMS data; if the robot power cycled
     // during a match, this would be the first opportunity to check the alliance color based on FMS
     // data.

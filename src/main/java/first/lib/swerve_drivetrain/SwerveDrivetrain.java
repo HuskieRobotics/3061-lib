@@ -50,7 +50,7 @@ import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.util.Alert;
@@ -480,7 +480,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     // the pose estimator's baseline is the integrated module positions; refer to resetPose
     this.odometry.resetPose(
-        Rotation2d.fromRadians(Units.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
+        Rotation2d.fromRadians(UnitConversions.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
         this.odometryFilter.getIntegratedModulePositions(),
         zeroedPose);
   }
@@ -1420,8 +1420,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   public void untilt() {
-    double rollRad = Units.degreesToRadians(this.inputs.drivetrain.rollDeg);
-    double pitchRad = Units.degreesToRadians(this.inputs.drivetrain.pitchDeg);
+    double rollRad = UnitConversions.degreesToRadians(this.inputs.drivetrain.rollDeg);
+    double pitchRad = UnitConversions.degreesToRadians(this.inputs.drivetrain.pitchDeg);
 
     double gravityX =
         (9.8 * Math.cos(pitchRad) * Math.cos(rollRad) * Math.sin(pitchRad) * Math.cos(pitchRad));
@@ -1543,28 +1543,28 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         yVelocityMPS = 1.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = 1.0;
-        angleTargetRot = Units.degreesToRotations(90.0);
+        angleTargetRot = UnitConversions.degreesToRotations(90.0);
         break;
       case RIGHT:
         xVelocityMPS = 0.0;
         yVelocityMPS = -1.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = -1.0;
-        angleTargetRot = Units.degreesToRotations(90.0);
+        angleTargetRot = UnitConversions.degreesToRotations(90.0);
         break;
       case FORWARD:
         xVelocityMPS = 1.0;
         yVelocityMPS = 0.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = 1.0;
-        angleTargetRot = Units.degreesToRotations(0.0);
+        angleTargetRot = UnitConversions.degreesToRotations(0.0);
         break;
       case BACKWARD:
         xVelocityMPS = -1.0;
         yVelocityMPS = 0.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = -1.0;
-        angleTargetRot = Units.degreesToRotations(0.0);
+        angleTargetRot = UnitConversions.degreesToRotations(0.0);
         break;
       case CLOCKWISE:
         return Commands.parallel(
@@ -1575,25 +1575,25 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                             () -> {
                               checkSwerveModule(
                                   0,
-                                  Units.degreesToRotations(135.0),
+                                  UnitConversions.degreesToRotations(135.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   -0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
                               checkSwerveModule(
                                   1,
-                                  Units.degreesToRotations(45.0),
+                                  UnitConversions.degreesToRotations(45.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   -0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
                               checkSwerveModule(
                                   2,
-                                  Units.degreesToRotations(45.0),
+                                  UnitConversions.degreesToRotations(45.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
                               checkSwerveModule(
                                   3,
-                                  Units.degreesToRotations(135.0),
+                                  UnitConversions.degreesToRotations(135.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
@@ -1608,25 +1608,25 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                             () -> {
                               checkSwerveModule(
                                   0,
-                                  Units.degreesToRotations(135.0),
+                                  UnitConversions.degreesToRotations(135.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
                               checkSwerveModule(
                                   1,
-                                  Units.degreesToRotations(45.0),
+                                  UnitConversions.degreesToRotations(45.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
                               checkSwerveModule(
                                   2,
-                                  Units.degreesToRotations(45.0),
+                                  UnitConversions.degreesToRotations(45.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   -0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
                               checkSwerveModule(
                                   3,
-                                  Units.degreesToRotations(135.0),
+                                  UnitConversions.degreesToRotations(135.0),
                                   SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
                                   -0.38 * Math.PI,
                                   SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
@@ -1637,7 +1637,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         yVelocityMPS = 0.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = 0.0;
-        angleTargetRot = Units.degreesToRotations(0.0);
+        angleTargetRot = UnitConversions.degreesToRotations(0.0);
         break;
     }
 

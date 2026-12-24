@@ -12,7 +12,7 @@ import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 public class SavannaRobotConfig extends RobotConfig {
   private static final int FRONT_LEFT_MODULE_DRIVE_MOTOR = 61;
@@ -157,9 +157,9 @@ public class SavannaRobotConfig extends RobotConfig {
           .get()
           .transformBy(
               new Transform3d(
-                  Units.inchesToMeters(48.0),
-                  Units.inchesToMeters(0.0),
-                  -Units.inchesToMeters(21.75),
+                  UnitConversions.inchesToMeters(48.0),
+                  UnitConversions.inchesToMeters(0.0),
+                  -UnitConversions.inchesToMeters(21.75),
                   new Rotation3d()));
 
   private static final Pose3d ROBOT_TO_TAG_13_LEFT_CAMERA =
@@ -169,10 +169,10 @@ public class SavannaRobotConfig extends RobotConfig {
           .get()
           .transformBy(
               new Transform3d(
-                  Units.inchesToMeters(51.0),
-                  Units.inchesToMeters(2.25),
-                  -Units.inchesToMeters(21.75),
-                  new Rotation3d(0, 0, Units.degreesToRadians(90))));
+                  UnitConversions.inchesToMeters(51.0),
+                  UnitConversions.inchesToMeters(2.25),
+                  -UnitConversions.inchesToMeters(21.75),
+                  new Rotation3d(0, 0, UnitConversions.degreesToRadians(90))));
 
   private static final Pose3d ROBOT_TO_TAG_13_RIGHT_CAMERA =
       FieldConstants.defaultAprilTagType
@@ -181,10 +181,10 @@ public class SavannaRobotConfig extends RobotConfig {
           .get()
           .transformBy(
               new Transform3d(
-                  Units.inchesToMeters(51.0),
-                  Units.inchesToMeters(-2.25),
-                  -Units.inchesToMeters(21.75),
-                  new Rotation3d(0, 0, Units.degreesToRadians(-90))));
+                  UnitConversions.inchesToMeters(51.0),
+                  UnitConversions.inchesToMeters(-2.25),
+                  -UnitConversions.inchesToMeters(21.75),
+                  new Rotation3d(0, 0, UnitConversions.degreesToRadians(-90))));
 
   @Override
   public CameraConfig[] getCameraConfigs() {

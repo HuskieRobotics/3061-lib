@@ -19,7 +19,7 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.util.Alert;
 
 /**
@@ -136,7 +136,7 @@ public class Elevator extends SubsystemBase {
       if (elevatorVoltage.get() != 0) {
         elevatorIO.setMotorVoltage(elevatorVoltage.get());
       } else if (elevatorHeightInches.get() != 0) {
-        elevatorIO.setPositionMeters(Units.inchesToMeters(elevatorHeightInches.get()));
+        elevatorIO.setPositionMeters(UnitConversions.inchesToMeters(elevatorHeightInches.get()));
       }
     }
 

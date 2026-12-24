@@ -8,7 +8,7 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.kinematics.SwerveModuleVelocity;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 /**
  * Turns the odometry samples queued by the hardware-specific layer into the module positions that
@@ -196,7 +196,7 @@ final class OdometrySampleFilter {
       return 0.0;
     }
 
-    return Units.degreesToRadians(this.getYawChangeDeg(newestSample)) / elapsedTime;
+    return UnitConversions.degreesToRadians(this.getYawChangeDeg(newestSample)) / elapsedTime;
   }
 
   /**
@@ -281,7 +281,7 @@ final class OdometrySampleFilter {
     double maxYawDelta =
         Math.max(
             this.minYawDeltaDeg,
-            Units.radiansToDegrees(this.maxAngularVelocityRadPerSec)
+            UnitConversions.radiansToDegrees(this.maxAngularVelocityRadPerSec)
                 * this.maxDeltaScalar
                 * elapsedTime);
 
@@ -348,7 +348,7 @@ final class OdometrySampleFilter {
 
       if (skidding) {
         displacements =
-            this.removeSkid(displacements, Units.degreesToRadians(this.getYawChangeDeg(sample)));
+            this.removeSkid(displacements, UnitConversions.degreesToRadians(this.getYawChangeDeg(sample)));
         this.skidCorrectedSampleCount++;
       }
 

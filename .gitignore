@@ -172,6 +172,8 @@ out/
 networktables.json
 simgui*.json
 *-window.json
+# defaults that ./gradlew run copies into the project folder; refer to build.gradle
+!/sim/*.json
 
 # Simulation data log directory
 logs/

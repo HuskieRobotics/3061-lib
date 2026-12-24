@@ -18,7 +18,7 @@ import org.wpilib.math.numbers.N2;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.system.LinearSystem;
 import org.wpilib.math.system.Models;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.simulation.SingleJointedArmSim;
 import org.wpilib.system.RobotController;
 import org.wpilib.util.Color;
@@ -162,7 +162,7 @@ public class ArmSystemSim {
       TalonFX... motors) {
     this(
         () ->
-            Models.singleJointedArmFromPhysicalConstants(
+            Models.angularPositionFromPhysicalConstants(
                 gearbox,
                 SingleJointedArmSim.estimateMOI(length, mass),
                 sensorToMechanismRatio * rotorToSensorRatio),
@@ -311,7 +311,7 @@ public class ArmSystemSim {
       TalonFX... motors) {
     // convert from V/(rot/s) and V/(rot/s²) to V/(rad/s) and V/(rad/s²)
     this(
-        () -> Models.singleJointedArmFromSysId(kV / (2 * Math.PI), kA / (2 * Math.PI)),
+        () -> Models.angularPositionFromSysId(kV / (2 * Math.PI), kA / (2 * Math.PI)),
         gearbox,
         encoder,
         sensorToMechanismRatio,
@@ -419,7 +419,7 @@ public class ArmSystemSim {
             new LoggedMechanismLigament2d(
                 "Arm",
                 length,
-                Units.radiansToDegrees(startingAngle),
+                UnitConversions.radiansToDegrees(startingAngle),
                 6,
                 new Color8Bit(Color.YELLOW)));
     this.armTower.setColor(new Color8Bit(Color.BLUE));
@@ -453,7 +453,7 @@ public class ArmSystemSim {
     double mechanismRotations = mechanismRadians / (2 * Math.PI);
     double sensorRotations = mechanismRotations * this.sensorToMechanismRatio;
     double motorRotations =
-        Units.radiansToRotations(mechanismRadians - this.startingAngleRad)
+        UnitConversions.radiansToRotations(mechanismRadians - this.startingAngleRad)
             * this.sensorToMechanismRatio
             * this.rotorToSensorRatio;
     double mechanismRadiansPerSec = this.systemSim.getVelocity();
@@ -472,7 +472,7 @@ public class ArmSystemSim {
     }
 
     // Update the Mechanism Arm angle based on the simulated arm angle
-    arm.setAngle(Units.radiansToDegrees(mechanismRadians));
+    arm.setAngle(UnitConversions.radiansToDegrees(mechanismRadians));
     Logger.recordOutput(subsystemName + "/ArmSim", mech2d);
   }
 }

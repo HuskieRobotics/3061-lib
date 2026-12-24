@@ -1,7 +1,7 @@
 package first.lib.bfg;
 
 import java.util.function.DoubleSupplier;
-import org.wpilib.simulation.RoboRioSim;
+import org.wpilib.simulation.SystemcoreSim;
 import org.wpilib.system.Timer;
 
 /**
@@ -46,7 +46,7 @@ public class BFGIOSim implements BFGIO {
     double currentAmps = motorAmpsSupplier.getAsDouble() + OTHER_LOADS_AMPS;
     double batteryVoltageVolts = RESTING_VOLTAGE_VOLTS - BATTERY_RESISTANCE_OHMS * currentAmps;
     double controllerVoltageVolts = batteryVoltageVolts - WIRING_RESISTANCE_OHMS * currentAmps;
-    RoboRioSim.setVInVoltage(Math.max(0.0, controllerVoltageVolts));
+    SystemcoreSim.setVInVoltage(Math.max(0.0, controllerVoltageVolts));
 
     double timestampSecs = Timer.getTimestamp();
     if (lastTimestampSecs >= 0.0) {

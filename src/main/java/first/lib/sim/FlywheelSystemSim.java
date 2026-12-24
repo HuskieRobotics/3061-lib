@@ -101,7 +101,7 @@ public class FlywheelSystemSim {
     // J / (number of motors * Kt * gearRatio); convert kV from A/(rot/s) to A/(rad/s)
     this(
         () ->
-            Models.flywheelFromSysId(
+            Models.angularVelocityFromSysId(
                 kV / (2 * Math.PI), momentOfInertia / (motors.length * gearbox.Kt * gearRatio)),
         kS,
         gearRatio,
@@ -133,7 +133,7 @@ public class FlywheelSystemSim {
   public FlywheelSystemSim(double kS, double kV, double kA, double gearRatio, TalonFX... motors) {
     // convert from A/(rot/s) and A/(rot/s²) to A/(rad/s) and A/(rad/s²)
     this(
-        () -> Models.flywheelFromSysId(kV / (2 * Math.PI), kA / (2 * Math.PI)),
+        () -> Models.angularVelocityFromSysId(kV / (2 * Math.PI), kA / (2 * Math.PI)),
         kS,
         gearRatio,
         motors);

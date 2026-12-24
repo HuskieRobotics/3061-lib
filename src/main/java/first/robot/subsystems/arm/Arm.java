@@ -15,7 +15,7 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.math.filter.Debouncer;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 /**
  * Example subsystem for controlling the rotation of an arm mechanism.
@@ -56,7 +56,7 @@ public class Arm extends SubsystemBase {
       new LoggedTunableNumber("Arm/ManualControlVoltage", ANGLE_MOTOR_MANUAL_CONTROL_VOLTAGE);
   private final LoggedTunableNumber pivotAngleDegrees =
       new LoggedTunableNumber(
-          "Arm/AngleDegrees", Units.rotationsToDegrees(LOWER_ANGLE_LIMIT_ROTATIONS));
+          "Arm/AngleDegrees", UnitConversions.rotationsToDegrees(LOWER_ANGLE_LIMIT_ROTATIONS));
 
   private final Debouncer atSetpointDebouncer = new Debouncer(0.1);
 
@@ -94,7 +94,7 @@ public class Arm extends SubsystemBase {
     // specified voltage (if not zero).
     if (testingMode.get() == 1) {
       if (pivotAngleDegrees.get() != 0) {
-        io.setAngleRotations(Units.degreesToRotations(pivotAngleDegrees.get()));
+        io.setAngleRotations(UnitConversions.degreesToRotations(pivotAngleDegrees.get()));
       } else if (angleManualControlVoltage.get() != 0) {
         io.setAngleMotorVoltage(angleManualControlVoltage.get());
       }
@@ -130,10 +130,10 @@ public class Arm extends SubsystemBase {
     // and an `andThen` condition that sets the subsystem to a safe state. This ensures that if any
     // faults are detected, the test will stop and the subsystem is always left in a safe state.
     return Commands.sequence(
-            getPresetCheckCommand(Units.degreesToRotations(20.0)),
-            getPresetCheckCommand(Units.degreesToRotations(40.0)),
-            getPresetCheckCommand(Units.degreesToRotations(50.0)),
-            getPresetCheckCommand(Units.degreesToRotations(70.0)))
+            getPresetCheckCommand(UnitConversions.degreesToRotations(20.0)),
+            getPresetCheckCommand(UnitConversions.degreesToRotations(40.0)),
+            getPresetCheckCommand(UnitConversions.degreesToRotations(50.0)),
+            getPresetCheckCommand(UnitConversions.degreesToRotations(70.0)))
         .andThen(Commands.runOnce(() -> io.setAngleRotations(LOWER_ANGLE_LIMIT_ROTATIONS)));
   }
 

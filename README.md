@@ -22,6 +22,20 @@ Huskie Robotics, FRC Team 3061's, starter project and library focused on a swerv
 * [PathPlanner](https://github.com/mjansen4857/pathplanner)
 * [PhotonLib](https://photonvision.org)
 
+**Setting up VS Code**
+----
+This project recommends several VS Code extensions (listed in `.vscode/extensions.json`):
+* [Spotless Gradle](https://marketplace.visualstudio.com/items?itemName=richardwillis.vscode-spotless-gradle): formats Java and JSON files when they are saved
+* [SonarQube for IDE](https://marketplace.visualstudio.com/items?itemName=SonarSource.sonarlint-vscode): highlights bugs and code smells as you type
+* [Code Spell Checker](https://marketplace.visualstudio.com/items?itemName=streetsidesoftware.code-spell-checker): flags misspelled words in code and comments
+* [Git Config User Profiles](https://marketplace.visualstudio.com/items?itemName=onlyutkarsh.git-config-user-profiles): switches the git name and email used for commits, which is helpful on shared laptops
+
+WPILib's VS Code turns off the prompt to install recommended extensions, and each year's WPILib installs its own copy of VS Code with its own extensions. So, after installing a new year's WPILib, install the recommended extensions again:
+1. Open this project's folder in WPILib VS Code.
+2. Open the Extensions view (⇧⌘X on macOS; Ctrl+Shift+X on Windows).
+3. Type `@recommended` in the search box.
+4. Under **Workspace Recommendations**, click the cloud icon (Install Workspace Recommended Extensions) to install all of them.
+
 **Features**
 ----
 * Multiple robots with different configurations. This is useful for supporting multiple physical robots with the same code base (e.g., a practice bot and a competition bot). It is also useful when testing an independent mechanism (use the PracticeBoard configuration) or when testing and tuning vision (use the VisionTestPlatform configuration).
@@ -124,3 +138,4 @@ To add an additional robot, create a new subclass of ```RobotConfig``` (you can 
 * AdvantageKit-enabled pneumatics classes initially from Mechanical Advantage's 2022 [robot code](https://github.com/Mechanical-Advantage/RobotCode2022)
 * AdvantageKit-enabled framework code and LED class initially from Mechanical Advantage's 2023 [robot code](https://github.com/Mechanical-Advantage/RobotCode2023)
 * FaultReporter (originally AdvancedSubsystem), SubsystemFault, SelfChecking classes initially from [Ranger Robotics](https://github.com/3015RangerRobotics/2023Public)
+* TimeSyncServer ported to Java from PhotonVision's [time sync server for Python](https://github.com/PhotonVision/photonvision/blob/main/photon-lib/py/photonlibpy/timesync/time_sync_server.py) (MIT license)

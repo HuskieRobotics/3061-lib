@@ -1,6 +1,6 @@
 package first.robot.subsystems.elevator;
 
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 public class ElevatorConstants {
 
@@ -28,12 +28,12 @@ public class ElevatorConstants {
 
   // the following are determined based on the mechanical design of the elevator
   public static final boolean IS_INVERTED = true;
-  public static final double PULLEY_CIRCUMFERENCE_METERS = Units.inchesToMeters(5.9055);
+  public static final double PULLEY_CIRCUMFERENCE_METERS = UnitConversions.inchesToMeters(5.9055);
   public static final int GEAR_RATIO = 5;
   public static final double ELEVATOR_MASS_KG = 4.5;
-  public static final double MAX_HEIGHT_METERS = Units.inchesToMeters(74);
-  public static final double MIN_HEIGHT_METERS = Units.inchesToMeters(0.0);
-  public static final double LINEAR_POSITION_TOLERANCE_METERS = Units.inchesToMeters(0.25);
+  public static final double MAX_HEIGHT_METERS = UnitConversions.inchesToMeters(74);
+  public static final double MIN_HEIGHT_METERS = UnitConversions.inchesToMeters(0.0);
+  public static final double LINEAR_POSITION_TOLERANCE_METERS = UnitConversions.inchesToMeters(0.25);
 
   public static final double ELEVATOR_RAISE_SLOW_VOLTAGE = 2.0;
   public static final double ELEVATOR_LOWERING_SLOW_VOLTAGE = -2.0;
@@ -53,7 +53,7 @@ public class ElevatorConstants {
     TOP
   }
 
-  public static final double BOTTOM_HEIGHT_METERS = Units.inchesToMeters(0.0);
-  public static final double MIDDLE_HEIGHT_METERS = Units.inchesToMeters(45.0);
-  public static final double TOP_HEIGHT_METERS = Units.inchesToMeters(70.0);
+  public static final double BOTTOM_HEIGHT_METERS = UnitConversions.inchesToMeters(0.0);
+  public static final double MIDDLE_HEIGHT_METERS = UnitConversions.inchesToMeters(45.0);
+  public static final double TOP_HEIGHT_METERS = UnitConversions.inchesToMeters(70.0);
 }

@@ -2,8 +2,6 @@
 
 package first.lib.subsystem;
 
-import com.ctre.phoenix6.SignalLogger;
-import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.Pigeon2;
@@ -12,7 +10,6 @@ import com.revrobotics.spark.SparkMax;
 import first.lib.Phoenix6Util;
 import first.lib.energy.EnergyMonitor;
 import first.lib.subsystem.selfcheck.*;
-import first.robot.Constants;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -63,8 +60,6 @@ public class FaultReporter {
   private static final String SYSTEM_STATUS = "SystemStatus/";
 
   private final Map<String, SubsystemFaults> subsystemsFaults = new HashMap<>();
-
-  private boolean startedCTRESignalLogger = false;
 
   private FaultReporter() {
     setupCallbacks();
@@ -302,26 +297,6 @@ public class FaultReporter {
     Phoenix6Util.registerDevice(phoenixMotor);
 
     EnergyMonitor.getInstance().registerMotor(energyGroup, phoenixMotor);
-
-    // The following is the recommended workaround from CTRE to ensure that the CANivore has been
-    // enumerated by the root hub and therefore, hoot files will be properly generated.
-    if (!this.startedCTRESignalLogger) {
-      this.startedCTRESignalLogger = true;
-      phoenixMotor.getVersion().waitForUpdate(0.5);
-
-      StatusCode status;
-      if (Constants.getMode() == Constants.Mode.REAL) {
-        status = SignalLogger.setPath("/media/sda1");
-        if (status != StatusCode.OK) {
-          addFault(subsystemName, "Failed to set signal logger path");
-        }
-      }
-
-      status = SignalLogger.start();
-      if (status != StatusCode.OK) {
-        addFault(subsystemName, "Failed to start signal logger");
-      }
-    }
   }
 
   /**

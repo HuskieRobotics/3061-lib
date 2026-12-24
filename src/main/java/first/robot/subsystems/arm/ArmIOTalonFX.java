@@ -24,7 +24,7 @@ import first.lib.util.LoggedTunableNumber;
 import first.robot.Constants;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.system.DCMotor;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Temperature;
@@ -129,11 +129,11 @@ public class ArmIOTalonFX implements ArmIO {
             angleEncoder,
             ArmConstants.SENSOR_TO_MECHANISM_RATIO,
             ArmConstants.ANGLE_MOTOR_GEAR_RATIO,
-            Units.inchesToMeters(20.0),
-            Units.lbsToKilograms(20.0),
-            Units.degreesToRadians(10.0),
-            Units.degreesToRadians(120.0),
-            Units.degreesToRadians(10.0),
+            UnitConversions.inchesToMeters(20.0),
+            UnitConversions.lbsToKilograms(20.0),
+            UnitConversions.degreesToRadians(10.0),
+            UnitConversions.degreesToRadians(120.0),
+            UnitConversions.degreesToRadians(10.0),
             true,
             SUBSYSTEM_NAME,
             angleMotor);

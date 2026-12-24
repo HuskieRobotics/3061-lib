@@ -17,7 +17,6 @@ import first.robot.Constants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.photonvision.timesync.TimeSyncSingleton;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.fields.Field;
 import org.wpilib.framework.RobotBase;
@@ -155,10 +154,10 @@ public class VisionIONorthstar implements VisionIO {
    * the robot's only once, when it connects, so the timestamps of Northstar's frames would drift by
    * tens of milliseconds an hour. Instead, Northstar measures the difference between its clock and
    * the robot's every second, using PhotonVision's time sync protocol, and corrects its timestamps.
-   * PhotonVision's cameras use the same server, so it is only started once.
+   * One server answers every camera, so it is only started once.
    */
   protected void startTimeSyncServer() {
-    TimeSyncSingleton.load();
+    TimeSyncServer.getInstance().start();
   }
 
   public void updateInputs(

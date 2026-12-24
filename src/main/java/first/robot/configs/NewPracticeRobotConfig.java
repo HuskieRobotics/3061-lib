@@ -9,7 +9,7 @@ import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 public class NewPracticeRobotConfig extends RobotConfig {
   private static final int FRONT_LEFT_MODULE_DRIVE_MOTOR = 37;
@@ -114,10 +114,10 @@ public class NewPracticeRobotConfig extends RobotConfig {
   private static final Transform3d ROBOT_TO_BR_CAMERA =
       new Transform3d(
           new Translation3d(
-              Units.inchesToMeters(-10.969),
-              Units.inchesToMeters(-10.729),
-              Units.inchesToMeters(7.434)),
-          new Rotation3d(0, Units.degreesToRadians(-25), Units.degreesToRadians(-90.0)));
+              UnitConversions.inchesToMeters(-10.969),
+              UnitConversions.inchesToMeters(-10.729),
+              UnitConversions.inchesToMeters(7.434)),
+          new Rotation3d(0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(-90.0)));
 
   // Back left camera
   // x, y, z, pitch, yaw
@@ -125,10 +125,10 @@ public class NewPracticeRobotConfig extends RobotConfig {
   private static final Transform3d ROBOT_TO_BL_CAMERA =
       new Transform3d(
           new Translation3d(
-              Units.inchesToMeters(-10.969),
-              Units.inchesToMeters(10.729),
-              Units.inchesToMeters(7.434)),
-          new Rotation3d(0, Units.degreesToRadians(-25), Units.degreesToRadians(90.0)));
+              UnitConversions.inchesToMeters(-10.969),
+              UnitConversions.inchesToMeters(10.729),
+              UnitConversions.inchesToMeters(7.434)),
+          new Rotation3d(0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(90.0)));
 
   @Override
   public CameraConfig[] getCameraConfigs() {

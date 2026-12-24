@@ -22,7 +22,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.math.filter.SlewRateLimiter;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 @java.lang.SuppressWarnings({"java:S106"})
 public class CharacterizationCommands {
@@ -95,7 +95,7 @@ public class CharacterizationCommands {
                             result.wheelRadiusMeters());
                         Logger.recordOutput(
                             "WheelRadiusCharacterization/WheelRadiusInches",
-                            Units.metersToInches(result.wheelRadiusMeters()));
+                            UnitConversions.metersToInches(result.wheelRadiusMeters()));
                       }
                     })
                 // When cancelled, calculate and print results
@@ -118,7 +118,7 @@ public class CharacterizationCommands {
                           "\tWheel Radius: "
                               + formatter.format(result.wheelRadiusMeters())
                               + " meters, "
-                              + formatter.format(Units.metersToInches(result.wheelRadiusMeters()))
+                              + formatter.format(UnitConversions.metersToInches(result.wheelRadiusMeters()))
                               + " inches");
                     })));
   }

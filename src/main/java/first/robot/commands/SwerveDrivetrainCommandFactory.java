@@ -14,11 +14,11 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 public class SwerveDrivetrainCommandFactory {
 
-  private static final double WALL_SNAP_TOLERANCE_METERS = Units.inchesToMeters(30);
+  private static final double WALL_SNAP_TOLERANCE_METERS = UnitConversions.inchesToMeters(30);
 
   private SwerveDrivetrainCommandFactory() {}
 

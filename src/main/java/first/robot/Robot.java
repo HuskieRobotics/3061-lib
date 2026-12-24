@@ -58,6 +58,11 @@ public class Robot extends LoggedRobot {
   private static final double CAN_ERROR_TIME_THRESHOLD = 0.5; // Seconds to disable alert
   private static final double CANIVORE_ERROR_TIME_THRESHOLD = 0.5;
 
+  // On the robot, CTRE's signal logger writes its hoot files to this folder, and AdvantageKit
+  // copies them into its log as they are written, so that each log has everything; refer to
+  // https://docs.advantagekit.org/features/built-in-logging/vendor-log-capture
+  private static final String VENDOR_LOG_DIRECTORY = "/home/systemcore/logs/";
+
   private RobotContainer robotContainer;
   private Command autonomousCommand;
   private double autoStart;
@@ -70,7 +75,10 @@ public class Robot extends LoggedRobot {
   private final Timer canivoreErrorTimer = new Timer();
 
   private final Alert signalLogErrorAlert =
-      new Alert("signalLogError", "SignalLog error detected: setPath failed.", Alert.Level.HIGH);
+      new Alert(
+          "signalLogError",
+          "SignalLogger error detected: setting its path or starting it failed.",
+          Alert.Level.HIGH);
 
   private final Alert canivoreErrorAlert =
       new Alert(
@@ -122,9 +130,10 @@ public class Robot extends LoggedRobot {
     // Set up data receivers & replay source
     switch (Constants.getMode()) {
       case REAL:
-        // Running on a real robot, log to a USB stick ("/U/logs")
-        Logger.addDataReceiver(new WPILOGWriter("/media/sda1"));
+        // Running on a real robot, log to a USB stick ("/U/logs"), with XZ compression
+        Logger.addDataReceiver(new WPILOGWriter());
         Logger.addDataReceiver(new NT4Publisher());
+        Logger.setVendorLogDirectory(VENDOR_LOG_DIRECTORY);
         break;
 
       case SIM:
@@ -138,7 +147,9 @@ public class Robot extends LoggedRobot {
         setUseTiming(false); // Run as fast as possible
         String logPath = LogFileUtil.findReplayLog();
         Logger.setReplaySource(new WPILOGReader(logPath));
-        Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
+        // write the replayed log without compression, whether or not the original was compressed
+        Logger.addDataReceiver(
+            new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")).withNoCompression());
         break;
     }
 
@@ -217,9 +228,14 @@ public class Robot extends LoggedRobot {
 
     CommandScheduler.getInstance().setPeriod(0.2);
 
-    if (Constants.getMode() == Mode.REAL) {
-      StatusCode status = SignalLogger.setPath("/media/sda1");
-      if (status != StatusCode.OK) {
+    // Start CTRE's signal logger, which must start after the AdvantageKit logger. In simulation, it
+    // writes to its default folder. SysId routines for Phoenix devices need its hoot files.
+    if (Constants.getMode() != Mode.REPLAY) {
+      if (Constants.getMode() == Mode.REAL
+          && SignalLogger.setPath(VENDOR_LOG_DIRECTORY) != StatusCode.OK) {
+        signalLogErrorAlert.set(true);
+      }
+      if (SignalLogger.start() != StatusCode.OK) {
         signalLogErrorAlert.set(true);
       }
     }
@@ -325,7 +341,7 @@ public class Robot extends LoggedRobot {
 
   /** This method is invoked once, when the robot program starts in simulation. */
   @Override
-  public void simulationInit() {
+  public void simulationStart() {
     // replaying a log takes the pose and the Driver Station's state from the log
     if (Constants.getMode() != Constants.Mode.SIM) {
       return;
@@ -373,7 +389,7 @@ public class Robot extends LoggedRobot {
    * command selected by your {@link RobotContainer} class.
    */
   @Override
-  public void autonomousInit() {
+  public void autonomousStart() {
     // check if the alliance color has changed based on the FMS data; the current alliance color is
     // not guaranteed to be correct until the start of autonomous
     robotContainer.checkAllianceColor();
@@ -387,12 +403,12 @@ public class Robot extends LoggedRobot {
       CommandScheduler.getInstance().schedule(autonomousCommand);
     }
 
-    robotContainer.autonomousInit();
+    robotContainer.autonomousStart();
   }
 
   /** This method is invoked at the start of the teleop period. */
   @Override
-  public void teleopInit() {
+  public void teleopStart() {
     /*
      * This makes sure that the autonomous stops running when teleop starts running. If you want the
      * autonomous to continue until interrupted by another command, remove this line or comment it
@@ -402,7 +418,7 @@ public class Robot extends LoggedRobot {
       autonomousCommand.cancel();
     }
 
-    robotContainer.teleopInit();
+    robotContainer.teleopStart();
   }
 
   /**
@@ -412,7 +428,7 @@ public class Robot extends LoggedRobot {
    * enable again. SysId routines aren't scheduled here; they run while their buttons are held.
    */
   @Override
-  public void utilityInit() {
+  public void utilityStart() {
     Command routine = OpModeCommands.getSelected(RobotMode.UTILITY);
     if (routine != null) {
       CommandScheduler.getInstance().schedule(routine);

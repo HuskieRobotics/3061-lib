@@ -1,6 +1,6 @@
 package first.lib.swerve_drivetrain;
 
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 public class SwerveDrivetrainConstants {
 
@@ -36,7 +36,7 @@ public class SwerveDrivetrainConstants {
   public static final double SKID_RATIO_MIN_TRANSLATION_MPS = 0.25;
 
   public static final double SYSTEM_TEST_VELOCITY_TOLERANCE_MPS = 0.25;
-  public static final double SYSTEM_TEST_ANGLE_TOLERANCE_ROT = Units.degreesToRotations(10.0);
+  public static final double SYSTEM_TEST_ANGLE_TOLERANCE_ROT = UnitConversions.degreesToRotations(10.0);
 
   /**
    * Duration, in seconds, of odometry samples that the queues fed by CTRE's odometry thread can

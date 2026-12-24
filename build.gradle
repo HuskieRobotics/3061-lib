@@ -1,10 +1,9 @@
 plugins {
     id "java"
     id "application"
-    id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8"
-    id "com.gradleup.shadow" version "9.3.0"
+    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
     id "com.peterabeles.gversion" version "1.10"
-    id "com.diffplug.spotless" version "8.6.0"
+    id "com.diffplug.spotless" version "8.12.0"
     id "io.freefair.lombok" version "9.5.0"
 }
 
@@ -15,11 +14,11 @@ java {
 
 def ROBOT_MAIN_CLASS = "first.Main"
 
-// Define my targets (SystemCore) and artifacts (deployable files)
+// Define my targets (Systemcore) and artifacts (deployable files)
 // This is added by GradleRIO's backing project DeployUtils.
 deploy {
     targets {
-        systemcore(getTargetTypeClass('SystemCore')) {
+        systemcore(getTargetTypeClass('Systemcore')) {
             // Team number is loaded either from the .wpilib/wpilib_preferences.json
             // or from command line. If not found an exception will be thrown.
             // You can use getTeamOrDefault(team) instead of getTeamNumber if you
@@ -56,9 +55,6 @@ def deployArtifact = deploy.targets.systemcore.artifacts.wpilibJava
 // Set to true to use debug for simulation including JNI
 wpi.java.runSimWithDebugJni = false
 
-// Set this to true to enable desktop support.
-def includeDesktopSupport = true
-
 // Configuration for AdvantageKit
 task(replayWatch, type: JavaExec) {
     mainClass = "org.littletonrobotics.junction.ReplayWatch"
@@ -90,7 +86,7 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
-    annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+    annotationProcessor "org.littletonrobotics.akit:akit-processor:$akitJson.version"
 
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml:2.21.0'
 }
@@ -142,7 +138,24 @@ if (project.hasProperty('jvmDiagnostics')) {
         '-XX:StartFlightRecording=settings=default,maxage=15m,dumponexit=true,filename=/home/systemcore/jvm-recording-%t.jfr'
     ])
 }
+// Copy the default sim GUI layout, Driver Station and keyboard-joystick settings in sim/ into the
+// project folder the first time the simulation runs. The sim GUI saves its changes to the copies,
+// which git ignores; delete a copy to get the default again.
+tasks.register('installSimGuiDefaults') {
+    doLast {
+        ['simgui.json', 'simgui-window.json', 'simgui-ds.json'].each { name ->
+            def target = file(name)
+            if (!target.exists()) {
+                java.nio.file.Files.copy(file("sim/$name").toPath(), target.toPath())
+                println "Copied the default sim/$name into the project folder"
+            }
+        }
+    }
+}
+
 tasks.named('run', JavaExec) {
+    dependsOn 'installSimGuiDefaults'
+    standardInput = System.in
     if (project.hasProperty('allocationTracing')) {
         jvmArgs '-DallocationTracing=true'
     }
@@ -179,33 +192,32 @@ gversion {
 }
 
 // Create commit with working changes on event branches
-task(eventDeploy) {
+tasks.register("eventDeploy") {
     doLast {
         if (project.gradle.startParameter.taskNames.any({ it.toLowerCase().contains("deploy") })) {
             def branchPrefix = "event"
-            def branch = 'git branch --show-current'.execute().text.trim()
+            def branch = providers.exec {
+                workingDir(projectDir)
+                commandLine 'git', 'branch', '--show-current'
+                ignoreExitValue = true
+            }.standardOutput.asText.get().trim()
             def commitMessage = "Update at '${new Date().toString()}'"
 
             if (branch.startsWith(branchPrefix)) {
-                exec {
+                providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'add', '-A'
-                }
-                exec {
+                    commandLine 'git', 'add', '-A'
+                }.result.get()
+                providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'commit', '-m', commitMessage
+                    commandLine 'git', 'commit', '-m', commitMessage
                     ignoreExitValue = true
-                }
+                }.result.get()
 
-                println "Committed to branch: '$branch'"
-                println "Commit message: '$commitMessage'"
+                println "Committed to '$branch' with message '$commitMessage'"
             } else {
                 println "Not on an event branch, skipping commit"
             }
-        } else {
-            println "Not running deploy task, skipping commit"
         }
     }
 }
@@ -238,7 +250,7 @@ spotless {
     json {
         target fileTree(".") {
             include "**/*.json"
-            exclude "**/build/**", "**/build-*/**", ".wpilib/**", "src/main/deploy/apriltags/**", "src/main/deploy/autos/**"
+            exclude "**/build/**", "**/build-*/**", ".wpilib/**", "src/main/deploy/apriltags/**", "src/main/deploy/autos/**", "simgui*.json"
         }
         gson().indentWithSpaces(2)
     }
