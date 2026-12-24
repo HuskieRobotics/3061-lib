@@ -479,6 +479,16 @@ public class RobotContainer {
     // add robot-wide code here that will be executed when autonomous starts
   }
 
+  /** Resets the robot's pose to the Start Point, as the Start Point utility opmode does. */
+  public void resetPoseToStartPoint() {
+    if (RobotConfig.getInstance().getDrivetrainType() == RobotConfig.DRIVETRAIN_TYPE.DIFFERENTIAL) {
+      differentialDrivetrain.resetPose(AutonomousCommandsFactory.START_POINT);
+    } else if (RobotConfig.getInstance().getDrivetrainType()
+        == RobotConfig.DRIVETRAIN_TYPE.SWERVE) {
+      swerveDrivetrain.resetPose(AutonomousCommandsFactory.START_POINT);
+    }
+  }
+
   public void teleopInit() {
     // check if the alliance color has changed based on the FMS data; if the robot power cycled
     // during a match, this would be the first opportunity to check the alliance color based on FMS

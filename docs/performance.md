@@ -28,7 +28,7 @@ It's off by default because it logs about a dozen more values every loop.
 
 ## The simulation benchmark
 
-`./gradlew run -PsimBenchmark` runs the simulation without its GUI. It waits 45 s, so that the JIT compiler has compiled the code that the loop runs, and then measures 3,000 loops (60 s), prints a report, and exits. It takes about 2 minutes.
+`./gradlew run -PsimBenchmark` runs the simulation without its GUI. Like every simulation, it starts the robot at the Start Point (3, 3, 0°), and it enables teleop, with nobody at the controls, so that it measures the code that runs while the robot is enabled, as the test plan below does on SystemCore. It waits 45 s, so that the JIT compiler has compiled the code that the loop runs, and then measures 3,000 loops (60 s), prints a report, and exits. It takes about 2 minutes.
 
 - `-PsimBenchmark=N` measures N loops.
 - `-PsimGc=NAME` uses a different garbage collector: one of GradleRIO's, `G1`, `G1_LongPause`, `G1_Base`, `ZGC`, `Serial`, `Parallel`, `Serial_PauseGoal`, or `Parallel_PauseGoal`. By default, the benchmark uses the collector that the robot is deployed with, ZGC.
@@ -38,34 +38,36 @@ The report looks like this:
 ```
 ===== Loop benchmark: 3000 iterations (60 s) after 2250 to warm up =====
 JVM: OpenJDK 64-Bit Server VM 25.0.4.1, 10 processors
-Iteration period: 20.00 ms mean, 35.9 ms max; 49 (1.6%) iterations started more than 1 ms late
-Allocated: 303.7 KB per iteration (15.6 MB/s), including AdvantageKit's work
-Process CPU: 22% of one core, 2% of all 10
+Robot: enabled in teleop
+Iteration period: 20.00 ms mean, 41.0 ms max; 91 (3.0%) iterations started more than 1 ms late
+Allocated: 324.1 KB per iteration (16.6 MB/s), including AdvantageKit's work
+Process CPU: 20% of one core, 2% of all 10
 Collector ZGC Minor Cycles: 0 collections, 0 ms
 Collector ZGC Minor Pauses: 0 collections, 0 ms
-Collector ZGC Major Cycles: 1 collections, 33 ms
+Collector ZGC Major Cycles: 1 collections, 32 ms
 Collector ZGC Major Pauses: 5 collections, 0 ms
 
 Part of the loop          mean ms     max ms   KB/iteration
-PhoenixRefresh              0.053       3.20            0.6
-LEDs                        0.034       3.38            1.4
-BFG                         0.027       7.08            2.4
-EnergyMonitor               0.034       0.78            7.6
-Drivetrain                  0.163       5.81           54.2
-Vision                      0.136       3.84           42.1
-Arm                         0.009       3.45            2.4
-Elevator                    0.011       0.99            3.9
-Manipulator                 0.016       0.64            3.2
-Shooter                     0.012       1.40            5.6
-Commands                    0.067       2.01            2.0
-RobotPeriodic               0.023       1.87            7.8
-(robotPeriodic total)       0.585                     133.1
+PhoenixRefresh              0.052       3.04            0.6
+LEDs                        0.035       2.34            1.3
+BFG                         0.024       3.20            2.4
+EnergyMonitor               0.033       3.92            7.6
+Drivetrain                  0.159      20.02           54.6
+Vision                      0.220       6.06           59.0
+Arm                         0.007       0.89            2.4
+Elevator                    0.008       0.34            3.9
+Manipulator                 0.016       1.74            2.8
+Shooter                     0.010       4.24            5.6
+Commands                    0.086       5.15            4.9
+RobotPeriodic               0.021       3.47            7.8
+(robotPeriodic total)       0.673                     152.9
 ```
 
 Run it before and after a change to see the change's effect; #218 and #219 measured their savings with an earlier, temporary version of this. Keep in mind:
 
-- A laptop is several times faster than SystemCore, so the times are lower than on the robot. The memory allocated is the same, and comparing two runs on the same computer is meaningful.
-- The robot is disabled and isn't driving, so code that only runs while enabled isn't measured.
+- A laptop is several times faster than SystemCore, so the times are lower than on the robot. With the same collector, the memory allocated is about the same, except in the simulated IO layers (below), and comparing two runs on the same computer is meaningful.
+- The robot is enabled but doesn't move, since nobody is at the controls, so code that only runs while it moves (e.g., skid correction) isn't measured.
+- It runs the simulated IO layers (CTRE's simulated devices and the simulated cameras), which don't do the same work as the real ones.
 - Late starts depend on what else the computer is doing (in two runs of the same code, 7.5% and 18% of the iterations started late), and so do the parts' longest times. The memory allocated and the parts' mean times are steadier; compare those, in runs made one after the other.
 - AdvantageKit's `LoggedRobot/FullCycleMS` in the simulation's log shows whether a late start was an overrun.
 
@@ -91,11 +93,11 @@ GradleRIO runs the robot program on SystemCore with ZGC by default. `./gradlew d
 | `G1_LongPause` | `-XX:+UseG1GC -XX:MaxGCPauseMillis=5 -XX:GCTimeRatio=1` | It does most of its work while the robot code is paused, aiming for pauses under 5 ms. |
 | `Serial` | `-XX:+UseSerialGC` | It collects on one thread, with the least overhead, and pauses the robot code for each collection. |
 
-Which works best depends on SystemCore's CPU, so only the robot can tell; a laptop has more cores. ZGC also uses more memory for the same objects, because it can't compress object references: in the simulation benchmark, the robot code allocated about 12% less under G1 (112 KB per loop, against 127 KB under ZGC).
+Which works best depends on SystemCore's CPU, so only the robot can tell; a laptop has more cores. ZGC also uses more memory for the same objects, because it can't compress object references: in the simulation benchmark, the robot code allocated about 13% less under G1 (133 KB per loop, against 153 KB under ZGC).
 
 ## Questions for log-analyzer
 
-log-analyzer's `questions2027.json` asks, for each match:
+log-analyzer's `questions2027.json` asks, for each match, counting only the time that the robot is enabled (auto and teleop), as log-analyzer's measures do by default:
 
 - the longest loop, and the 99th-percentile loop time;
 - how many times, and for how many seconds, the loop overran 20 ms;
@@ -103,24 +105,25 @@ log-analyzer's `questions2027.json` asks, for each match:
 - which part of the loop takes the longest (99th percentile);
 - with allocation tracing on, how much memory the loop allocates, and which part allocates the most.
 
-For comparison, the 2026 robot (on its roboRIO) at the October 2026 Roboteer Rumble had a 95th-percentile loop time of about 40 ms, a 99th percentile of about 50 ms, a longest loop of 74–111 ms, and about 640 overruns per match.
+For comparison, the 2026 robot (on its roboRIO) at the October 2026 Roboteer Rumble had a 95th-percentile loop time of about 40 ms, a 99th percentile of about 50 ms, a longest loop of 74–111 ms, and about 640 overruns per match, while enabled.
+
+Counting only enabled time also leaves out the JIT compiler's warm-up, because the robot code normally starts well before the robot is enabled. To measure the disabled time instead, add `--while disabled` to a question.
 
 ## The first SystemCore: a test plan
 
-Run this the first time we have a SystemCore on a robot, and record the results in #202. It all runs on the bench, with the robot on blocks. Loop times, memory, and garbage collection depend on which code runs, and the robot code runs the same whether or not the wheels touch the carpet. The only exception is skid correction, which adds about 2 KB per loop while the wheels skid. The logs from carpet and field sessions add the loop times while really driving, through log-analyzer's questions, without extra time on the carpet.
+Run this the first time we have a SystemCore on a robot, and record the results in #202. It all runs on the bench, with the robot on blocks. Loop times, memory, and garbage collection depend on which code runs, and the robot code runs the same whether or not the wheels touch the carpet. The only exception is skid correction, which adds about 2 KB per loop while the wheels skid. The logs from carpet and field sessions add the loop times while really driving, through log-analyzer's questions, without extra time on the carpet. Overruns only matter while the robot is enabled, so each run measures the time that it's enabled.
 
 Set up once:
 
 - Put the robot on blocks, with an AprilTag in front of a camera, so that `Vision` processes pose observations as it does on the field.
 - Keep the same Driver Station and dashboards open for every run; their NetworkTables traffic uses CPU too.
 
-For each run, which takes about 15 minutes:
+For each run, which takes about 8 minutes:
 
 1. Deploy with the run's options (below).
-2. Wait a minute after the robot code starts, so that the JIT compiler has compiled the code that the loop runs; the robot's JIT alert shows for the first 45 s.
-3. Leave the robot disabled for 5 minutes.
-4. Enable teleop for 5 minutes, with nobody touching the controls, so that every run does the same work. Optionally, also run Swerve Rotation Tuning in utility mode, which turns the modules continuously.
-5. Restart the robot code from the Driver Station, run `./pull_jvm_diagnostics.sh`, and save the AdvantageKit log.
+2. Leave the robot disabled for a minute after the robot code starts, so that the JIT compiler has compiled the code that the loop runs; the robot's JIT alert shows for the first 45 s. log-analyzer's questions count only enabled time, so this warm-up isn't measured.
+3. Enable teleop for 5 minutes, with nobody touching the controls, so that every run does the same work. Optionally, also run Swerve Rotation Tuning in utility mode, which turns the modules continuously.
+4. Restart the robot code from the Driver Station, run `./pull_jvm_diagnostics.sh`, and save the AdvantageKit log.
 
 The runs:
 
@@ -132,14 +135,16 @@ The runs:
 | 4 | no options | What the diagnostics themselves cost, compared with run 1 |
 | 5 | `-PjvmDiagnostics`, with `ENABLE_EXTRA_LOGGING` set to `true` in `Constants.java` | What extra logging costs, compared with run 1 |
 
-Then run `./gradlew run -PsimBenchmark` on a laptop with the same code, to relate the laptop's numbers to SystemCore's.
+In the first run, also check how long the JIT compiler takes to warm up on SystemCore: plot `LoggedRobot/UserCodeMS` from when the robot code starts, and note when it settles. The 45 s alert and the one-minute wait were chosen for the roboRIO; if SystemCore takes longer, lengthen both. The alert is in `Robot.java`.
 
-From each run, record, separately for disabled and enabled:
+Optionally, also run `./gradlew run -PsimBenchmark` on a laptop with the same code. Like these runs, it measures the robot enabled in teleop with nobody at the controls. Comparing each part's time gives a rough factor for how much slower SystemCore is than the laptop, so that a later change's laptop numbers say something about the robot. The memory allocated should be about the same with the same collector, except in the IO layers, which are simulated on the laptop.
+
+From each run, record, for the 5 minutes enabled:
 
 - the loop's 99th-percentile and longest time, and its overruns (log-analyzer);
 - the garbage collections' count and time (log-analyzer and the garbage collection log);
 - the robot program's CPU use (the flight recording);
 - the memory allocated per loop, and the parts that allocate the most (log-analyzer, with allocation tracing);
-- each part's time, compared with the laptop's.
+- each part's time, compared with the laptop's, if you ran the optional benchmark.
 
 If G1 or Serial gives clearly lower 99th-percentile loop times and fewer overruns than ZGC, make it the default: set `deployArtifact.gcType` in `build.gradle`, and record why in #202.

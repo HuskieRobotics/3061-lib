@@ -18,8 +18,12 @@ import org.wpilib.framework.RobotBase;
  * after benchmarkWarmupLoops iterations (2,250, or 45 seconds, by default), once the JIT compiler
  * has compiled the code that the loop runs. The parts of the loop are the ones that LoggedTracer
  * measures.
+ *
+ * <p>In simulation, the robot starts at the Start Point, and Robot.simulationInit enables teleop
+ * when a benchmark is requested, so that the benchmark measures the code that runs while the robot
+ * is enabled.
  */
-final class LoopBenchmark {
+public final class LoopBenchmark {
   private LoopBenchmark() {}
 
   private static final int LOOPS = Integer.getInteger("benchmarkLoops", 0);
@@ -58,7 +62,7 @@ final class LoopBenchmark {
    *
    * @return true if the benchmarkLoops system property is positive
    */
-  static boolean isEnabled() {
+  public static boolean isEnabled() {
     return LOOPS > 0;
   }
 
@@ -141,6 +145,11 @@ final class LoopBenchmark {
             System.getProperty("java.vm.name"),
             System.getProperty("java.version"),
             Runtime.getRuntime().availableProcessors()));
+    String robotState =
+        RobotBase.isTeleopEnabled()
+            ? "enabled in teleop"
+            : (RobotBase.isEnabled() ? "enabled" : "disabled");
+    text.append(String.format("Robot: %s%n", robotState));
 
     text.append(
         String.format(
