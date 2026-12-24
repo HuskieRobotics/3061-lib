@@ -12,10 +12,19 @@ package first.lib;
 import com.ctre.phoenix6.configs.*;
 import org.wpilib.math.util.MathUtil;
 
+/**
+ * Compares CANcoder configurations, to verify that the configuration read back from a CANcoder
+ * matches the one applied to it (refer to {@link Phoenix6Util#applyAndCheckConfiguration}).
+ *
+ * <p>A CANcoder stores the magnet offset and the discontinuity point to 1/4096 of a rotation; so, a
+ * value that is read back can differ slightly from the one that was applied. The tolerance is a
+ * little more than the largest difference measured by reading values back from Phoenix's simulated
+ * CANcoder (refer to PhoenixConfigReadbackTest): 0.001 rotations, or 0.36 degrees.
+ */
 @java.lang.SuppressWarnings({"java:S106"})
 public class CANcoderConfigEquality {
 
-  public static final double PHOENIX_CONFIG_EPSILON = 0.05;
+  private static final double ROTATION_TOLERANCE = 0.001;
 
   /**
    * Returns true if the two specified CANcoder configurations are equal; otherwise, false.
@@ -39,8 +48,8 @@ public class CANcoderConfigEquality {
     return MathUtil.isNear(
             a.AbsoluteSensorDiscontinuityPoint,
             b.AbsoluteSensorDiscontinuityPoint,
-            PHOENIX_CONFIG_EPSILON)
-        && MathUtil.isNear(a.MagnetOffset, b.MagnetOffset, PHOENIX_CONFIG_EPSILON)
+            ROTATION_TOLERANCE)
+        && MathUtil.isNear(a.MagnetOffset, b.MagnetOffset, ROTATION_TOLERANCE)
         && a.SensorDirection == b.SensorDirection;
   }
 

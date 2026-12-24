@@ -207,8 +207,8 @@ public class BFG extends SubsystemBase {
   }
 
   /**
-   * Returns the current measured at the battery's terminals in this robot loop. This is only valid
-   * if the BFG is connected.
+   * Returns the current measured by the BFG in this robot loop, which is all of the robot's
+   * current. This is only valid if the BFG is connected.
    *
    * @return the current in amps
    */
@@ -217,8 +217,8 @@ public class BFG extends SubsystemBase {
   }
 
   /**
-   * Returns the voltage measured at the battery's terminals in this robot loop. This is only valid
-   * if the BFG is connected.
+   * Returns the voltage measured by the BFG in this robot loop: the battery's voltage, less what
+   * the cables between the battery and the BFG drop. This is only valid if the BFG is connected.
    *
    * @return the voltage in volts
    */

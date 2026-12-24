@@ -5,15 +5,49 @@
 // license that can be found in the LICENSE file at
 // the root directory of this project.
 
+// adapted for 3061-lib: compares every field that the IO classes set, with tolerances that match
+// how precisely a TalonFX stores each one
+
 package first.lib;
 
 import com.ctre.phoenix6.configs.*;
 import org.wpilib.math.util.MathUtil;
 
+/**
+ * Compares TalonFX configurations, to verify that the configuration read back from a TalonFX
+ * matches the one applied to it (refer to {@link Phoenix6Util#applyAndCheckConfiguration}).
+ *
+ * <p>A TalonFX stores each value with limited precision; so, a value that is read back can differ
+ * slightly from the one that was applied. Each comparison's tolerance is a little more than the
+ * largest difference measured by reading values back from Phoenix's simulated TalonFX (refer to
+ * PhoenixConfigReadbackTest), and less than a difference that matters (e.g., kS of 0.10 V and 0.11
+ * V).
+ */
 @java.lang.SuppressWarnings({"java:S106"})
 public class TalonFXConfigEquality {
 
-  public static final double TALON_CONFIG_EPSILON = 0.05;
+  // gains, gear ratios, positions, and Motion Magic values are stored to about six significant
+  // digits; so, they are compared relative to their size
+  private static final double RELATIVE_TOLERANCE = 1e-5;
+
+  // kS and kG are stored to 1/1024 (of a volt, or of an amp for torque-current control)
+  private static final double STATIC_GAIN_TOLERANCE = 0.001;
+
+  // duty cycles, the supply voltage's time constant, the duty-cycle and voltage ramp periods, and
+  // the rotor offset are stored to about 0.001
+  private static final double FINE_TOLERANCE = 0.001;
+
+  // peak voltages are stored to about 0.01 V
+  private static final double VOLTAGE_TOLERANCE_VOLTS = 0.02;
+
+  // current limits and torque currents are stored to 0.1 A
+  private static final double CURRENT_TOLERANCE_AMPS = 0.1;
+
+  // the supply current's lower limit is stored to 1 A
+  private static final double LOWER_CURRENT_LIMIT_TOLERANCE_AMPS = 1.0;
+
+  // the time before the supply current is lowered and the torque ramp periods are stored to 0.01 s
+  private static final double COARSE_TIME_TOLERANCE_SECS = 0.02;
 
   /**
    * Returns true if the two specified TalonFX configurations are equal; otherwise, false.
@@ -47,11 +81,14 @@ public class TalonFXConfigEquality {
    * @return true if the two specified slot 0 configurations are equal; otherwise, false
    */
   public static boolean isEqual(Slot0Configs a, Slot0Configs b) {
-    return MathUtil.isNear(a.kP, b.kP, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kI, b.kI, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kD, b.kD, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kV, b.kV, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kS, b.kS, TALON_CONFIG_EPSILON);
+    return isNearRelative(a.kP, b.kP)
+        && isNearRelative(a.kI, b.kI)
+        && isNearRelative(a.kD, b.kD)
+        && isNearRelative(a.kV, b.kV)
+        && isNearRelative(a.kA, b.kA)
+        && MathUtil.isNear(a.kS, b.kS, STATIC_GAIN_TOLERANCE)
+        && MathUtil.isNear(a.kG, b.kG, STATIC_GAIN_TOLERANCE)
+        && a.GravityType.value == b.GravityType.value;
   }
 
   /**
@@ -62,11 +99,14 @@ public class TalonFXConfigEquality {
    * @return true if the two specified slot 1 configurations are equal; otherwise, false
    */
   public static boolean isEqual(Slot1Configs a, Slot1Configs b) {
-    return MathUtil.isNear(a.kP, b.kP, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kI, b.kI, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kD, b.kD, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kV, b.kV, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kS, b.kS, TALON_CONFIG_EPSILON);
+    return isNearRelative(a.kP, b.kP)
+        && isNearRelative(a.kI, b.kI)
+        && isNearRelative(a.kD, b.kD)
+        && isNearRelative(a.kV, b.kV)
+        && isNearRelative(a.kA, b.kA)
+        && MathUtil.isNear(a.kS, b.kS, STATIC_GAIN_TOLERANCE)
+        && MathUtil.isNear(a.kG, b.kG, STATIC_GAIN_TOLERANCE)
+        && a.GravityType.value == b.GravityType.value;
   }
 
   /**
@@ -77,11 +117,14 @@ public class TalonFXConfigEquality {
    * @return true if the two specified slot 2 configurations are equal; otherwise, false
    */
   public static boolean isEqual(Slot2Configs a, Slot2Configs b) {
-    return MathUtil.isNear(a.kP, b.kP, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kI, b.kI, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kD, b.kD, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kV, b.kV, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.kS, b.kS, TALON_CONFIG_EPSILON);
+    return isNearRelative(a.kP, b.kP)
+        && isNearRelative(a.kI, b.kI)
+        && isNearRelative(a.kD, b.kD)
+        && isNearRelative(a.kV, b.kV)
+        && isNearRelative(a.kA, b.kA)
+        && MathUtil.isNear(a.kS, b.kS, STATIC_GAIN_TOLERANCE)
+        && MathUtil.isNear(a.kG, b.kG, STATIC_GAIN_TOLERANCE)
+        && a.GravityType.value == b.GravityType.value;
   }
 
   /**
@@ -94,10 +137,9 @@ public class TalonFXConfigEquality {
   public static boolean isEqual(MotorOutputConfigs a, MotorOutputConfigs b) {
     return a.Inverted.value == b.Inverted.value
         && a.NeutralMode.value == b.NeutralMode.value
-        && MathUtil.isNear(
-            a.DutyCycleNeutralDeadband, b.DutyCycleNeutralDeadband, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.PeakForwardDutyCycle, b.PeakForwardDutyCycle, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.PeakReverseDutyCycle, b.PeakReverseDutyCycle, TALON_CONFIG_EPSILON);
+        && MathUtil.isNear(a.DutyCycleNeutralDeadband, b.DutyCycleNeutralDeadband, FINE_TOLERANCE)
+        && MathUtil.isNear(a.PeakForwardDutyCycle, b.PeakForwardDutyCycle, FINE_TOLERANCE)
+        && MathUtil.isNear(a.PeakReverseDutyCycle, b.PeakReverseDutyCycle, FINE_TOLERANCE);
   }
 
   /**
@@ -108,8 +150,14 @@ public class TalonFXConfigEquality {
    * @return true if the two specified current limits configurations are equal; otherwise, false
    */
   public static boolean isEqual(CurrentLimitsConfigs a, CurrentLimitsConfigs b) {
-    return MathUtil.isNear(a.StatorCurrentLimit, b.StatorCurrentLimit, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.SupplyCurrentLimit, b.SupplyCurrentLimit, TALON_CONFIG_EPSILON)
+    return MathUtil.isNear(a.StatorCurrentLimit, b.StatorCurrentLimit, CURRENT_TOLERANCE_AMPS)
+        && MathUtil.isNear(a.SupplyCurrentLimit, b.SupplyCurrentLimit, CURRENT_TOLERANCE_AMPS)
+        && MathUtil.isNear(
+            a.SupplyCurrentLowerLimit,
+            b.SupplyCurrentLowerLimit,
+            LOWER_CURRENT_LIMIT_TOLERANCE_AMPS)
+        && MathUtil.isNear(
+            a.SupplyCurrentLowerTime, b.SupplyCurrentLowerTime, COARSE_TIME_TOLERANCE_SECS)
         && a.StatorCurrentLimitEnable == b.StatorCurrentLimitEnable
         && a.SupplyCurrentLimitEnable == b.SupplyCurrentLimitEnable;
   }
@@ -122,10 +170,9 @@ public class TalonFXConfigEquality {
    * @return true if the two specified voltage configurations are equal; otherwise, false
    */
   public static boolean isEqual(VoltageConfigs a, VoltageConfigs b) {
-    return MathUtil.isNear(
-            a.SupplyVoltageTimeConstant, b.SupplyVoltageTimeConstant, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.PeakForwardVoltage, b.PeakForwardVoltage, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.PeakReverseVoltage, b.PeakReverseVoltage, TALON_CONFIG_EPSILON);
+    return MathUtil.isNear(a.SupplyVoltageTimeConstant, b.SupplyVoltageTimeConstant, FINE_TOLERANCE)
+        && MathUtil.isNear(a.PeakForwardVoltage, b.PeakForwardVoltage, VOLTAGE_TOLERANCE_VOLTS)
+        && MathUtil.isNear(a.PeakReverseVoltage, b.PeakReverseVoltage, VOLTAGE_TOLERANCE_VOLTS);
   }
 
   /**
@@ -137,10 +184,11 @@ public class TalonFXConfigEquality {
    */
   public static boolean isEqual(TorqueCurrentConfigs a, TorqueCurrentConfigs b) {
     return MathUtil.isNear(
-            a.PeakForwardTorqueCurrent, b.PeakForwardTorqueCurrent, TALON_CONFIG_EPSILON)
+            a.PeakForwardTorqueCurrent, b.PeakForwardTorqueCurrent, CURRENT_TOLERANCE_AMPS)
         && MathUtil.isNear(
-            a.PeakReverseTorqueCurrent, b.PeakReverseTorqueCurrent, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.TorqueNeutralDeadband, b.TorqueNeutralDeadband, TALON_CONFIG_EPSILON);
+            a.PeakReverseTorqueCurrent, b.PeakReverseTorqueCurrent, CURRENT_TOLERANCE_AMPS)
+        && MathUtil.isNear(
+            a.TorqueNeutralDeadband, b.TorqueNeutralDeadband, CURRENT_TOLERANCE_AMPS);
   }
 
   /**
@@ -151,9 +199,9 @@ public class TalonFXConfigEquality {
    * @return true if the two specified feedback configurations are equal; otherwise, false
    */
   public static boolean isEqual(FeedbackConfigs a, FeedbackConfigs b) {
-    return MathUtil.isNear(a.FeedbackRotorOffset, b.FeedbackRotorOffset, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.SensorToMechanismRatio, b.SensorToMechanismRatio, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.RotorToSensorRatio, b.RotorToSensorRatio, TALON_CONFIG_EPSILON)
+    return MathUtil.isNear(a.FeedbackRotorOffset, b.FeedbackRotorOffset, FINE_TOLERANCE)
+        && isNearRelative(a.SensorToMechanismRatio, b.SensorToMechanismRatio)
+        && isNearRelative(a.RotorToSensorRatio, b.RotorToSensorRatio)
         && a.FeedbackSensorSource.value == b.FeedbackSensorSource.value
         && a.FeedbackRemoteSensorID == b.FeedbackRemoteSensorID;
   }
@@ -167,11 +215,10 @@ public class TalonFXConfigEquality {
    */
   public static boolean isEqual(OpenLoopRampsConfigs a, OpenLoopRampsConfigs b) {
     return MathUtil.isNear(
-            a.DutyCycleOpenLoopRampPeriod, b.DutyCycleOpenLoopRampPeriod, TALON_CONFIG_EPSILON)
+            a.DutyCycleOpenLoopRampPeriod, b.DutyCycleOpenLoopRampPeriod, FINE_TOLERANCE)
+        && MathUtil.isNear(a.VoltageOpenLoopRampPeriod, b.VoltageOpenLoopRampPeriod, FINE_TOLERANCE)
         && MathUtil.isNear(
-            a.VoltageOpenLoopRampPeriod, b.VoltageOpenLoopRampPeriod, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(
-            a.TorqueOpenLoopRampPeriod, b.TorqueOpenLoopRampPeriod, TALON_CONFIG_EPSILON);
+            a.TorqueOpenLoopRampPeriod, b.TorqueOpenLoopRampPeriod, COARSE_TIME_TOLERANCE_SECS);
   }
 
   /**
@@ -183,11 +230,11 @@ public class TalonFXConfigEquality {
    */
   public static boolean isEqual(ClosedLoopRampsConfigs a, ClosedLoopRampsConfigs b) {
     return MathUtil.isNear(
-            a.DutyCycleClosedLoopRampPeriod, b.DutyCycleClosedLoopRampPeriod, TALON_CONFIG_EPSILON)
+            a.DutyCycleClosedLoopRampPeriod, b.DutyCycleClosedLoopRampPeriod, FINE_TOLERANCE)
         && MathUtil.isNear(
-            a.VoltageClosedLoopRampPeriod, b.VoltageClosedLoopRampPeriod, TALON_CONFIG_EPSILON)
+            a.VoltageClosedLoopRampPeriod, b.VoltageClosedLoopRampPeriod, FINE_TOLERANCE)
         && MathUtil.isNear(
-            a.TorqueClosedLoopRampPeriod, b.TorqueClosedLoopRampPeriod, TALON_CONFIG_EPSILON);
+            a.TorqueClosedLoopRampPeriod, b.TorqueClosedLoopRampPeriod, COARSE_TIME_TOLERANCE_SECS);
   }
 
   /**
@@ -204,14 +251,8 @@ public class TalonFXConfigEquality {
         && a.ForwardLimitEnable == b.ForwardLimitEnable
         && a.ReverseLimitAutosetPositionEnable == b.ReverseLimitAutosetPositionEnable
         && a.ReverseLimitEnable == b.ReverseLimitEnable
-        && MathUtil.isNear(
-            a.ForwardLimitAutosetPositionValue,
-            b.ForwardLimitAutosetPositionValue,
-            TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(
-            a.ReverseLimitAutosetPositionValue,
-            b.ReverseLimitAutosetPositionValue,
-            TALON_CONFIG_EPSILON)
+        && isNearRelative(a.ForwardLimitAutosetPositionValue, b.ForwardLimitAutosetPositionValue)
+        && isNearRelative(a.ReverseLimitAutosetPositionValue, b.ReverseLimitAutosetPositionValue)
         && a.ForwardLimitRemoteSensorID == b.ForwardLimitRemoteSensorID
         && a.ReverseLimitRemoteSensorID == b.ReverseLimitRemoteSensorID
         && a.ForwardLimitSource.value == b.ForwardLimitSource.value
@@ -233,16 +274,16 @@ public class TalonFXConfigEquality {
 
   /**
    * Returns true if the two specified software limit switch configurations are equal; otherwise,
+   * false.
    *
    * @param a first software limit switch configuration to compare
    * @param b second software limit switch configuration to compare
    * @return true if the two specified software limit switch configurations are equal; otherwise,
+   *     false
    */
   public static boolean isEqual(SoftwareLimitSwitchConfigs a, SoftwareLimitSwitchConfigs b) {
-    return MathUtil.isNear(
-            a.ForwardSoftLimitThreshold, b.ForwardSoftLimitThreshold, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(
-            a.ReverseSoftLimitThreshold, b.ReverseSoftLimitThreshold, TALON_CONFIG_EPSILON)
+    return isNearRelative(a.ForwardSoftLimitThreshold, b.ForwardSoftLimitThreshold)
+        && isNearRelative(a.ReverseSoftLimitThreshold, b.ReverseSoftLimitThreshold)
         && a.ReverseSoftLimitEnable == b.ReverseSoftLimitEnable
         && a.ForwardSoftLimitEnable == b.ForwardSoftLimitEnable;
   }
@@ -255,11 +296,18 @@ public class TalonFXConfigEquality {
    * @return true if the two specified motion magic configurations are equal; otherwise, false
    */
   public static boolean isEqual(MotionMagicConfigs a, MotionMagicConfigs b) {
-    return MathUtil.isNear(
-            a.MotionMagicAcceleration, b.MotionMagicAcceleration, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(
-            a.MotionMagicCruiseVelocity, b.MotionMagicCruiseVelocity, TALON_CONFIG_EPSILON)
-        && MathUtil.isNear(a.MotionMagicJerk, b.MotionMagicJerk, TALON_CONFIG_EPSILON);
+    return isNearRelative(a.MotionMagicAcceleration, b.MotionMagicAcceleration)
+        && isNearRelative(a.MotionMagicCruiseVelocity, b.MotionMagicCruiseVelocity)
+        && isNearRelative(a.MotionMagicJerk, b.MotionMagicJerk)
+        && isNearRelative(a.MotionMagicExpo_kV, b.MotionMagicExpo_kV)
+        && isNearRelative(a.MotionMagicExpo_kA, b.MotionMagicExpo_kA);
+  }
+
+  /**
+   * Returns true if the two values differ by at most RELATIVE_TOLERANCE of the larger one's size.
+   */
+  private static boolean isNearRelative(double a, double b) {
+    return Math.abs(a - b) <= RELATIVE_TOLERANCE * Math.max(Math.abs(a), Math.abs(b));
   }
 
   private TalonFXConfigEquality() {}
