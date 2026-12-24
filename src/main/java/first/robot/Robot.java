@@ -18,7 +18,6 @@ import first.lib.util.OpModeCommands;
 import first.lib.util.SystemTimeValidReader;
 import first.robot.Constants.Mode;
 import first.robot.commands.AutonomousCommandsFactory;
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -30,9 +29,7 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
-import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.IterativeRobotBase;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
@@ -43,7 +40,6 @@ import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.system.Filesystem;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
-import org.wpilib.system.Watchdog;
 import org.wpilib.util.Alert;
 
 @java.lang.SuppressWarnings({"java:S1192", "java:S106"})
@@ -57,6 +53,12 @@ public class Robot extends LoggedRobot {
   private static final double LOW_BATTERY_DISABLED_TIME = 1.5;
   private static final double CAN_ERROR_TIME_THRESHOLD = 0.5; // Seconds to disable alert
   private static final double CANIVORE_ERROR_TIME_THRESHOLD = 0.5;
+
+  // A loop overrun is warned of on the console only when the loop takes this long (ten loops),
+  // rather than AdvantageKit's default of four; LoggedTracer and AdvantageKit's
+  // LoggedRobot/FullCycleMS log every loop's time (refer to docs/performance.md), and printing
+  // where the time went adds work when the loop is already slow
+  private static final double LOOP_OVERRUN_WARNING_SECS = 0.2;
 
   // On the robot, CTRE's signal logger writes its hoot files to this folder, and AdvantageKit
   // copies them into its log as they are written, so that each log has everything; refer to
@@ -103,6 +105,11 @@ public class Robot extends LoggedRobot {
 
   /** Create a new Robot. */
   public Robot() {
+    // first, since setting the timeout also starts timing: LoggedRobot started it at its default,
+    // which constructing the robot would exceed
+    setLoopOverrunWarningTimeout(LOOP_OVERRUN_WARNING_SECS);
+    CommandScheduler.getInstance().setPeriod(LOOP_OVERRUN_WARNING_SECS);
+
     // start code loading LED animation
     LEDs.getInstance();
 
@@ -214,18 +221,6 @@ public class Robot extends LoggedRobot {
     canInitialErrorTimer.restart();
     canivoreErrorTimer.restart();
     disabledTimer.restart();
-
-    // adjust loop overrun warning timeout
-    try {
-      Field watchdogField = IterativeRobotBase.class.getDeclaredField("m_watchdog");
-      watchdogField.setAccessible(true);
-      Watchdog watchdog = (Watchdog) watchdogField.get(this);
-      watchdog.setTimeout(0.2);
-    } catch (Exception e) {
-      DriverStationErrors.reportWarning("Failed to disable loop overrun warnings", false);
-    }
-
-    CommandScheduler.getInstance().setPeriod(0.2);
 
     // Start CTRE's signal logger, which must start after the AdvantageKit logger. In simulation, it
     // writes to its default folder. SysId routines for Phoenix devices need its hoot files.
