@@ -22,6 +22,12 @@ public class AutonomousCommandsFactory {
 
   public static String DO_NOTHING_AUTO_STR = "Do Nothing";
 
+  /**
+   * The pose to which the Start Point utility opmode resets the robot, a known location on the
+   * field. The simulation starts there too.
+   */
+  public static final Pose2d START_POINT = new Pose2d(3.0, 3.0, new Rotation2d());
+
   private static AutonomousCommandsFactory autonomousCommandFactory = null;
 
   // groups under which the Driver Station lists the tuning and characterization utility opmodes
@@ -80,8 +86,7 @@ public class AutonomousCommandsFactory {
      */
 
     Command startPoint =
-        Commands.runOnce(
-                () -> drivetrain.resetPose(new Pose2d(3.0, 3.0, new Rotation2d())), drivetrain)
+        Commands.runOnce(() -> drivetrain.resetPose(START_POINT), drivetrain)
             .withName("Start Point");
     OpModeCommands.add(RobotMode.UTILITY, "Start Point", startPoint);
 
@@ -171,9 +176,7 @@ public class AutonomousCommandsFactory {
      *
      */
 
-    Command startPoint =
-        Commands.runOnce(
-            () -> drivetrain.resetPose(new Pose2d(3.0, 3.0, new Rotation2d())), drivetrain);
+    Command startPoint = Commands.runOnce(() -> drivetrain.resetPose(START_POINT), drivetrain);
     // a utility opmode rather than an auto, so that only autos are listed for autonomous
     OpModeCommands.add(RobotMode.UTILITY, "Start Point", startPoint);
 

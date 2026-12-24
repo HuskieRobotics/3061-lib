@@ -107,18 +107,54 @@ test {
 }
 
 // Simulation configuration (e.g. environment variables).
-wpi.sim.addGui().defaultEnabled = true
+// -Pheadless runs the simulation without its GUI (e.g., to replay a log); -PsimBenchmark does too
+def headless = project.hasProperty('headless') || project.hasProperty('simBenchmark')
+wpi.sim.addGui().defaultEnabled = !headless
 wpi.sim.addDriverstation()
 
 //Sets the XRP Client Host
 wpi.sim.envVar("HALSIMXRP_HOST", "192.168.42.1")
-wpi.sim.addXRPClient().defaultEnabled = true
+wpi.sim.addXRPClient().defaultEnabled = !headless
 
 application.mainClass = ROBOT_MAIN_CLASS
 
 deployArtifact.configureApplication(application)
 wpi.java.configureApplication(application)
 wpi.java.configureTestTasks(test)
+
+// Performance measurement options; refer to docs/performance.md.
+//   -PallocationTracing: log how much memory each part of the robot loop allocates
+//   -PjvmDiagnostics: when deploying, also record the JVM's garbage collections and a flight
+//       recording on SystemCore
+//   -PgcType=NAME: when deploying, use a different garbage collector (e.g., G1_LongPause)
+//   -PsimBenchmark[=N]: run the simulation headless, measure N robot loops (3,000 by default) after
+//       a warm-up, print a report, and exit; -PsimGc=NAME uses a different garbage collector
+def GarbageCollectorType = org.wpilib.gradlerio.deploy.systemcore.GarbageCollectorType
+if (project.hasProperty('gcType')) {
+    deployArtifact.gcType = GarbageCollectorType.valueOf(project.gcType)
+}
+if (project.hasProperty('allocationTracing') || project.hasProperty('jvmDiagnostics')) {
+    deployArtifact.jvmArgs.add('-DallocationTracing=true')
+}
+if (project.hasProperty('jvmDiagnostics')) {
+    deployArtifact.jvmArgs.addAll([
+        '-Xlog:gc*:file=/home/systemcore/jvm-gc.log:time,uptime,level,tags:filecount=3,filesize=20m',
+        '-XX:StartFlightRecording=settings=default,maxage=15m,dumponexit=true,filename=/home/systemcore/jvm-recording-%t.jfr'
+    ])
+}
+tasks.named('run', JavaExec) {
+    if (project.hasProperty('allocationTracing')) {
+        jvmArgs '-DallocationTracing=true'
+    }
+    if (project.hasProperty('simBenchmark')) {
+        def loops = project.simBenchmark ?: '3000'
+        // by default, use the garbage collector that the robot is deployed with
+        def gc = project.hasProperty('simGc')
+                ? GarbageCollectorType.valueOf(project.simGc) : deployArtifact.gcType
+        jvmArgs "-DbenchmarkLoops=${loops}"
+        jvmArgs gc.gcArguments
+    }
+}
 
 jar {
     from('src') { into 'backup/src' }

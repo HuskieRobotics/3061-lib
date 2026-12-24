@@ -572,7 +572,7 @@ public class Vision extends SubsystemBase {
     Logger.recordOutput(SUBSYSTEM_NAME + "/CamerasToConsider", camerasToConsiderText);
 
     // Record cycle time
-    LoggedTracer.record("Vision");
+    LoggedTracer.endPart("Vision");
   }
 
   public void specifyCamerasToConsider(List<Integer> cameraIndices) {

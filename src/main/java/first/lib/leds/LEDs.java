@@ -316,7 +316,7 @@ public abstract class LEDs extends SubsystemBase {
     staticHighStates.clear();
 
     // Record cycle time
-    LoggedTracer.record("LEDs");
+    LoggedTracer.endPart("LEDs");
   }
 
   /**

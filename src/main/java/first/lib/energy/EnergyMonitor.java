@@ -8,6 +8,7 @@ import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.TalonFX;
 import first.lib.Phoenix6Util;
 import first.lib.bfg.BFG;
+import first.lib.util.LoggedTracer;
 import first.robot.Constants;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -343,6 +344,9 @@ public class EnergyMonitor extends SubsystemBase {
     Logger.recordOutput(SUBSYSTEM_NAME + "/BreakerDamage", breakerModel.getDamage());
 
     updateEstimatesAndBudget(bfg, breakerAmps);
+
+    // Record cycle time
+    LoggedTracer.endPart("EnergyMonitor");
   }
 
   /**

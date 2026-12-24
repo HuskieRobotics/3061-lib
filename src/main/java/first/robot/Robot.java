@@ -13,6 +13,7 @@ import first.lib.Phoenix6Util;
 import first.lib.RobotConfig;
 import first.lib.leds.LEDs;
 import first.lib.util.LoggedTracer;
+import first.lib.util.LoopBenchmark;
 import first.lib.util.OpModeCommands;
 import first.lib.util.SystemTimeValidReader;
 import first.robot.Constants.Mode;
@@ -62,6 +63,7 @@ public class Robot extends LoggedRobot {
   private double autoStart;
   private boolean autoMessagePrinted;
   private CANBus canivoreBus;
+  private long teleopOpModeId;
 
   private final Timer disabledTimer = new Timer();
   private final Timer canInitialErrorTimer = new Timer();
@@ -234,7 +236,7 @@ public class Robot extends LoggedRobot {
     // List a single teleop opmode so that the Driver Station has one to select; it won't enable the
     // robot until an opmode is selected for the mode. Teleop doesn't depend on which teleop opmode
     // is selected. Then, show all the opmodes on the Driver Station.
-    RobotState.addOpMode(RobotMode.TELEOPERATED, "Teleop");
+    teleopOpModeId = RobotState.addOpMode(RobotMode.TELEOPERATED, "Teleop");
     RobotState.publishOpModes();
 
     // create the CANivore bus object
@@ -260,7 +262,7 @@ public class Robot extends LoggedRobot {
     // Refresh all Phoenix signals
     LoggedTracer.reset();
     Phoenix6Util.refreshAll();
-    LoggedTracer.record("PhoenixRefresh");
+    LoggedTracer.endPart("PhoenixRefresh");
 
     /*
      * Runs the Scheduler. This is responsible for polling buttons, adding newly-scheduled commands,
@@ -269,7 +271,7 @@ public class Robot extends LoggedRobot {
      * for anything in the Command-based framework to work.
      */
     CommandScheduler.getInstance().run();
-    LoggedTracer.record("Commands");
+    LoggedTracer.endPart("Commands");
 
     logReceiverQueueAlert.set(Logger.getReceiverQueueFault());
 
@@ -318,7 +320,29 @@ public class Robot extends LoggedRobot {
 
     robotContainer.periodic();
     // Record cycle time
-    LoggedTracer.record("RobotPeriodic");
+    LoggedTracer.endPart("RobotPeriodic");
+  }
+
+  /** This method is invoked once, when the robot program starts in simulation. */
+  @Override
+  public void simulationInit() {
+    // replaying a log takes the pose and the Driver Station's state from the log
+    if (Constants.getMode() != Constants.Mode.SIM) {
+      return;
+    }
+
+    // start at the Start Point, on the field, rather than at the field's origin
+    robotContainer.resetPoseToStartPoint();
+
+    // For a simulation benchmark (./gradlew run -PsimBenchmark), also enable teleop, with nobody
+    // at the controls, so that the benchmark measures the code that runs while the robot is
+    // enabled; refer to docs/performance.md.
+    if (LoopBenchmark.isEnabled()) {
+      DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
+      DriverStationSim.setOpMode(teleopOpModeId);
+      DriverStationSim.setEnabled(true);
+      DriverStationSim.notifyNewData();
+    }
   }
 
   /** This method is invoked periodically when the robot is in the disabled state. */
