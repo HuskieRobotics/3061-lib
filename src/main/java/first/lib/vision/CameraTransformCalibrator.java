@@ -8,6 +8,7 @@ import first.lib.vision.VisionIO.PoseObservationType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Quaternion;
@@ -109,15 +110,23 @@ public class CameraTransformCalibrator {
     samples.get(cameraIndex).add(observation.cameraPose().minus(robotPose));
   }
 
-  /** Stops collecting and logs and prints the calibrated transform for each camera. */
-  public void finish() {
+  /**
+   * Stops collecting, and logs and prints the calibrated transform for each camera.
+   *
+   * @return each camera's result, in the order of the robot's camera configs; empty for a camera
+   *     with no usable observations
+   */
+  public List<Optional<Result>> finish() {
     collecting = false;
+    List<Optional<Result>> results = new ArrayList<>(samples.size());
     for (int cameraIndex = 0; cameraIndex < samples.size(); cameraIndex++) {
-      report(cameraIndex);
+      results.add(report(cameraIndex));
     }
+    return results;
   }
 
-  private void report(int cameraIndex) {
+  /** Logs and prints the specified camera's result, and returns it. */
+  private Optional<Result> report(int cameraIndex) {
     RobotConfig.CameraConfig cameraConfig =
         RobotConfig.getInstance().getCameraConfigs()[cameraIndex];
     String location = cameraConfig.location();
@@ -129,7 +138,7 @@ public class CameraTransformCalibrator {
           "Camera %s: no usable observations (%d ambiguous single-tag observations discarded)%n",
           location, ambiguousCounts[cameraIndex]);
       Logger.recordOutput(logPrefix + "SampleCount", 0);
-      return;
+      return Optional.empty();
     }
 
     Result result = average(cameraSamples);
@@ -187,6 +196,7 @@ public class CameraTransformCalibrator {
         averageQuaternion.getX(),
         averageQuaternion.getY(),
         averageQuaternion.getZ());
+    return Optional.of(result);
   }
 
   /**
@@ -198,7 +208,7 @@ public class CameraTransformCalibrator {
    * @param translationStdDevsMeters the standard deviations of x, y, and z about the average
    * @param rotationStdDevsDegrees the standard deviations of roll, pitch, and yaw about the average
    */
-  record Result(
+  public record Result(
       Transform3d average,
       int sampleCount,
       int outlierCount,

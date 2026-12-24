@@ -47,11 +47,11 @@ import org.wpilib.units.measure.Current;
  * <p>The following are calculated and logged as outputs every robot loop:
  *
  * <ul>
- *   <li>Energy/VoltageVolts: the voltage used to calculate power: the voltage at the battery's
- *       terminals measured by the BFG if it is connected; otherwise, the robot controller's
- *       voltage. The robot controller measures the voltage after the main wires, main breaker, and
- *       power distribution panel; so, it is lower than the battery's voltage when current is high,
- *       and power calculated from it doesn't include the power lost in the wiring.
+ *   <li>Energy/VoltageVolts: the voltage used to calculate power: the voltage measured by the BFG
+ *       if it is connected; otherwise, the robot controller's voltage. The robot controller
+ *       measures the voltage after the main wires, main breaker, and power distribution panel; so,
+ *       it is lower than the battery's voltage when current is high, and power calculated from it
+ *       doesn't include the power lost in the wiring.
  *   <li>Energy/[group]/Watts: the group's power (amps * Energy/VoltageVolts)
  *   <li>Energy/[group]/Joules: the group's energy since the robot code started. This total never
  *       resets; analyze the increase over a period of time (e.g., a match).
@@ -69,7 +69,7 @@ import org.wpilib.units.measure.Current;
  * <p>The following estimates are also logged as outputs. They hold their previous values while the
  * current doesn't vary enough to estimate them (e.g., while the robot is idle). EstimateValid is
  * false until the first estimate, and the other values aren't logged until then. See {@link
- * ResistanceEstimator}.
+ * ResistanceEstimates}.
  *
  * <ul>
  *   <li>Energy/Estimates/BatteryAndWiring/ResistanceOhms, RestingVoltageVolts, and EstimateValid:
@@ -78,15 +78,17 @@ import org.wpilib.units.measure.Current;
  *       otherwise, the sum of the groups' currents). Brownouts depend on these. Without the BFG,
  *       loads that aren't measured shift the resting voltage but not the resistance.
  *   <li>Energy/Estimates/Battery/ResistanceOhms, RestingVoltageVolts, and EstimateValid: the
- *       battery's internal resistance and resting voltage, from the BFG's voltage and current. The
- *       battery is identified by the BFG's inputs (BFG/Battery/SerialNumber and Nickname).
- *   <li>Energy/Estimates/Wiring/ResistanceOhms and EstimateValid: the resistance of the main wires,
- *       main breaker, and power distribution panel, from the difference between the BFG's and the
- *       robot controller's voltages and the BFG's current.
+ *       resistance of the battery and of the cables between it and the BFG, and the battery's
+ *       resting voltage, from the BFG's voltage and current. The battery is identified by the BFG's
+ *       inputs (BFG/Battery/SerialNumber and Nickname).
+ *   <li>Energy/Estimates/Wiring/ResistanceOhms and EstimateValid: the resistance of the path from
+ *       the BFG to the robot controller that all of the robot's current flows through (the main
+ *       cables, main breaker, and power distribution panel), from the difference between the BFG's
+ *       and the robot controller's voltages and the BFG's current.
  * </ul>
  *
  * <p>A current budget and a dynamic drive current limit are calculated and logged, but not applied
- * to any motors:
+ * to any motors (see {@link CurrentBudget}):
  *
  * <ul>
  *   <li>Energy/Budget/BatteryMaxAmps: the current at which the robot controller's voltage would
@@ -185,25 +187,25 @@ public class EnergyMonitor extends SubsystemBase {
   }
 
   /** The inputs of a group of motors. */
-  private static class GroupInputs {
-    private double amps = 0.0;
-    private boolean atSupplyLimit = false;
-    private boolean atStatorLimit = false;
-    private int motorCount = 0;
+  static class GroupInputs {
+    double amps = 0.0;
+    boolean atSupplyLimit = false;
+    boolean atStatorLimit = false;
+    int motorCount = 0;
   }
 
   /**
    * The energy monitor's inputs. The groups aren't known at compile time; so, these inputs are
    * logged with a custom implementation of LoggableInputs rather than with the AutoLog annotation.
    */
-  private static class EnergyMonitorInputs implements LoggableInputs {
+  static class EnergyMonitorInputs implements LoggableInputs {
     private static final String AMPS = "Amps";
     private static final String AT_SUPPLY_LIMIT = "AtSupplyLimit";
     private static final String AT_STATOR_LIMIT = "AtStatorLimit";
     private static final String MOTOR_COUNT = "MotorCount";
 
-    private double controllerVoltageVolts = 0.0;
-    private final Map<String, GroupInputs> groups = new TreeMap<>();
+    double controllerVoltageVolts = 0.0;
+    final Map<String, GroupInputs> groups = new TreeMap<>();
 
     @Override
     public void toLog(LogTable table) {
@@ -247,17 +249,21 @@ public class EnergyMonitor extends SubsystemBase {
 
   private static final int ESTIMATOR_WINDOW_SIZE =
       (int) Math.round(ESTIMATOR_WINDOW_SECS / Constants.LOOP_PERIOD_SECS);
-  private final ResistanceEstimator batteryAndWiringEstimator =
-      new ResistanceEstimator(
+  private final ResistanceEstimates estimates =
+      new ResistanceEstimates(
           ESTIMATOR_WINDOW_SIZE,
           ESTIMATOR_MIN_CURRENT_STD_DEV_AMPS,
-          MAX_BATTERY_RESISTANCE_OHMS + MAX_WIRING_RESISTANCE_OHMS);
-  private final ResistanceEstimator batteryEstimator =
-      new ResistanceEstimator(
-          ESTIMATOR_WINDOW_SIZE, ESTIMATOR_MIN_CURRENT_STD_DEV_AMPS, MAX_BATTERY_RESISTANCE_OHMS);
-  private final ResistanceEstimator wiringEstimator =
-      new ResistanceEstimator(
-          ESTIMATOR_WINDOW_SIZE, ESTIMATOR_MIN_CURRENT_STD_DEV_AMPS, MAX_WIRING_RESISTANCE_OHMS);
+          MAX_BATTERY_RESISTANCE_OHMS,
+          MAX_WIRING_RESISTANCE_OHMS);
+  private final CurrentBudget currentBudget =
+      new CurrentBudget(
+          MIN_ALLOWED_VOLTAGE_VOLTS,
+          BREAKER_HORIZON_SECS,
+          MAX_BREAKER_DAMAGE,
+          BUDGET_HEADROOM,
+          MAX_BUDGET_AMPS,
+          MIN_DRIVE_LIMIT_AMPS,
+          DRIVE_LIMIT_STEP_AMPS);
 
   private EnergyMonitor() {
     super(SUBSYSTEM_NAME);
@@ -317,8 +323,8 @@ public class EnergyMonitor extends SubsystemBase {
         lastTimestampNanos < 0 ? 0.0 : (timestampNanos - lastTimestampNanos) / 1.0e9;
     lastTimestampNanos = timestampNanos;
 
-    // the BFG measures the voltage at the battery's terminals, which, unlike the robot controller's
-    // voltage, includes the voltage dropped across the main wires, breaker, and power distribution
+    // the BFG measures the voltage before the main cables, main breaker, and power distribution;
+    // so, unlike the robot controller's voltage, it isn't lowered by the voltage they drop
     BFG bfg = BFG.getInstance();
     double voltageVolts = bfg.isConnected() ? bfg.getVoltageVolts() : inputs.controllerVoltageVolts;
     Logger.recordOutput(SUBSYSTEM_NAME + "/VoltageVolts", voltageVolts);
@@ -358,48 +364,28 @@ public class EnergyMonitor extends SubsystemBase {
    *     the sum of the groups' currents
    */
   private void updateEstimatesAndBudget(BFG bfg, double totalAmps) {
-    // the robot controller's voltage depends on the resistance of both the battery and the wiring,
-    // which is what determines brownouts; this estimate doesn't require the BFG
-    batteryAndWiringEstimator.update(totalAmps, inputs.controllerVoltageVolts);
+    estimates.update(
+        totalAmps,
+        inputs.controllerVoltageVolts,
+        bfg.isConnected(),
+        bfg.getCurrentAmps(),
+        bfg.getVoltageVolts());
+    logEstimate("BatteryAndWiring", estimates.getBatteryAndWiring(), true);
+    logEstimate("Battery", estimates.getBattery(), true);
+    logEstimate("Wiring", estimates.getWiring(), false);
 
-    if (bfg.isConnected()) {
-      batteryEstimator.update(bfg.getCurrentAmps(), bfg.getVoltageVolts());
-      // controller voltage = BFG voltage - wiring resistance * current; so, fitting the difference
-      // between the voltages against the current yields the wiring resistance
-      wiringEstimator.update(
-          bfg.getCurrentAmps(), inputs.controllerVoltageVolts - bfg.getVoltageVolts());
-    }
-
-    logEstimate("BatteryAndWiring", batteryAndWiringEstimator, true);
-    logEstimate("Battery", batteryEstimator, true);
-    logEstimate("Wiring", wiringEstimator, false);
-
-    // the current at which the controller's voltage would fall to the minimum allowed voltage
-    double batteryMaxAmps =
-        batteryAndWiringEstimator.isValid()
-            ? Math.max(
-                0.0,
-                (batteryAndWiringEstimator.getRestingVoltageVolts() - MIN_ALLOWED_VOLTAGE_VOLTS)
-                    / batteryAndWiringEstimator.getResistanceOhms())
-            : MAX_BUDGET_AMPS;
-    double breakerMaxAmps =
-        breakerModel.calculateMaxCurrent(BREAKER_HORIZON_SECS, MAX_BREAKER_DAMAGE);
-    double budgetAmps =
-        Math.min(Math.min(batteryMaxAmps, breakerMaxAmps) * BUDGET_HEADROOM, MAX_BUDGET_AMPS);
-
+    double batteryMaxAmps = currentBudget.calculateBatteryMaxAmps(estimates.getBatteryAndWiring());
+    double breakerMaxAmps = currentBudget.calculateBreakerMaxAmps(breakerModel);
+    double budgetAmps = currentBudget.calculateTotalAmps(batteryMaxAmps, breakerMaxAmps);
     Logger.recordOutput(BUDGET + "BatteryMaxAmps", batteryMaxAmps);
     Logger.recordOutput(BUDGET + "BreakerMaxAmps", breakerMaxAmps);
     Logger.recordOutput(BUDGET + "TotalAmps", budgetAmps);
 
-    // the drive motors get whatever is left after everything else's current in this loop
     GroupInputs drive = inputs.groups.get(DRIVE_GROUP);
     if (drive != null && drive.motorCount > 0) {
-      double driveBudgetAmps = Math.max(0.0, budgetAmps - (totalAmps - drive.amps));
+      double driveBudgetAmps = currentBudget.calculateDriveAmps(budgetAmps, totalAmps, drive.amps);
       double driveLimitAmps =
-          Math.floor(
-                  Math.max(driveBudgetAmps / drive.motorCount, MIN_DRIVE_LIMIT_AMPS)
-                      / DRIVE_LIMIT_STEP_AMPS)
-              * DRIVE_LIMIT_STEP_AMPS;
+          currentBudget.calculateDriveLimitAmps(driveBudgetAmps, drive.motorCount);
       Logger.recordOutput(BUDGET + "DriveAmps", driveBudgetAmps);
       Logger.recordOutput(BUDGET + "DriveLimitAmps", driveLimitAmps);
     }
