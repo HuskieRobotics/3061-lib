@@ -869,7 +869,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         maxAngularAccelerationWhenLimitedTuneable.get());
 
     // Record cycle time
-    LoggedTracer.record("Drivetrain");
+    LoggedTracer.endPart("Drivetrain");
   }
 
   /**

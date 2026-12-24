@@ -192,3 +192,6 @@ src/main/java/first/robot/BuildConstants.java
 
 # SysID
 .SysId/sysid.json
+
+# JVM diagnostics copied from the robot by pull_jvm_diagnostics.sh
+jvm-diagnostics/

@@ -141,6 +141,6 @@ public class DifferentialDrivetrain extends SubsystemBase {
     Logger.recordOutput(SUBSYSTEM_NAME + "/Pose", pose);
 
     // Record cycle time
-    LoggedTracer.record("Drivetrain");
+    LoggedTracer.endPart("Drivetrain");
   }
 }

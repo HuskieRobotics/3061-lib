@@ -102,7 +102,7 @@ public class Arm extends SubsystemBase {
 
     // Log how long this subsystem takes to execute its periodic method.
     // This is useful for debugging performance issues.
-    LoggedTracer.record("Arm");
+    LoggedTracer.endPart("Arm");
   }
 
   // While we cannot use subtypes of Measure in the inputs class due to logging limitations, we do

@@ -288,7 +288,7 @@ public class Manipulator extends SubsystemBase {
 
     // Log how long this subsystem takes to execute its periodic method.
     // This is useful for debugging performance issues.
-    LoggedTracer.record("Manipulator");
+    LoggedTracer.endPart("Manipulator");
   }
 
   public void resetStateMachine() {

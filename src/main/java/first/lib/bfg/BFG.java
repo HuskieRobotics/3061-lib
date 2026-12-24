@@ -3,6 +3,7 @@ package first.lib.bfg;
 import first.lib.RobotConfig;
 import first.lib.energy.EnergyMonitor;
 import first.lib.leds.LEDs;
+import first.lib.util.LoggedTracer;
 import first.robot.Constants;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.SubsystemBase;
@@ -164,6 +165,9 @@ public class BFG extends SubsystemBase {
     }
 
     updateSwapSignal();
+
+    // Record cycle time
+    LoggedTracer.endPart("BFG");
   }
 
   /**

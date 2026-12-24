@@ -139,7 +139,7 @@ public class Shooter extends SubsystemBase {
 
     // Log how long this subsystem takes to execute its periodic method.
     // This is useful for debugging performance issues.
-    LoggedTracer.record("Shooter");
+    LoggedTracer.endPart("Shooter");
   }
 
   public void setIdleVelocity() {

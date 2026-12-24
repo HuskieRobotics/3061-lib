@@ -260,7 +260,7 @@ public class Robot extends LoggedRobot {
     // Refresh all Phoenix signals
     LoggedTracer.reset();
     Phoenix6Util.refreshAll();
-    LoggedTracer.record("PhoenixRefresh");
+    LoggedTracer.endPart("PhoenixRefresh");
 
     /*
      * Runs the Scheduler. This is responsible for polling buttons, adding newly-scheduled commands,
@@ -269,7 +269,7 @@ public class Robot extends LoggedRobot {
      * for anything in the Command-based framework to work.
      */
     CommandScheduler.getInstance().run();
-    LoggedTracer.record("Commands");
+    LoggedTracer.endPart("Commands");
 
     logReceiverQueueAlert.set(Logger.getReceiverQueueFault());
 
@@ -318,7 +318,7 @@ public class Robot extends LoggedRobot {
 
     robotContainer.periodic();
     // Record cycle time
-    LoggedTracer.record("RobotPeriodic");
+    LoggedTracer.endPart("RobotPeriodic");
   }
 
   /** This method is invoked periodically when the robot is in the disabled state. */
