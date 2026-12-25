@@ -30,6 +30,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.wpilib.util.Alert;
 
@@ -111,360 +113,179 @@ public class Phoenix6Util {
     return checkErrorAndRetry(function, alert, 5);
   }
 
+  // The number of times that applyAndCheckConfiguration tries to apply and verify a configuration
+  private static final int CONFIG_TRIES = 5;
+
   /**
-   * Applies the specified configuration to the specified TalonFX and checks that the configuration
-   * was applied successfully. If not, retries the specified number of tries; eventually, setting
-   * the specified alert if the number of tries is exceeded.
+   * What applying and verifying a configuration needs from one Phoenix device: its description for
+   * alerts, how to apply its configuration, how to read its configuration back into an empty one,
+   * and how to compare two of its configurations. The public applyAndCheckConfiguration methods
+   * adapt each kind of device to this, so that every device's configuration is applied and verified
+   * by the same code (refer to applyAndVerify).
    *
-   * @param talon TalonFX to which to apply the configuration
-   * @param config TalonFX configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @param numTries number of times to try to apply the configuration
-   * @return true if the configuration was applied successfully, false otherwise
+   * @param <C> the type of the device's configuration
    */
-  public static boolean applyAndCheckConfiguration(
-      TalonFX talon, TalonFXConfiguration config, Alert alert, int numTries) {
+  private record ConfigurableDevice<C>(
+      String description,
+      Function<C, StatusCode> apply,
+      Function<C, StatusCode> refresh,
+      Supplier<C> emptyConfig,
+      BiPredicate<C, C> isEqual) {}
+
+  private static ConfigurableDevice<TalonFXConfiguration> configurable(TalonFX talon) {
+    return new ConfigurableDevice<>(
+        "TalonFX [" + talon.getDescription() + "]",
+        talon.getConfigurator()::apply,
+        talon.getConfigurator()::refresh,
+        TalonFXConfiguration::new,
+        TalonFXConfigEquality::isEqual);
+  }
+
+  private static ConfigurableDevice<CANcoderConfiguration> configurable(CANcoder canCoder) {
+    return new ConfigurableDevice<>(
+        "CANcoder [" + canCoder.getDeviceID() + "]",
+        canCoder.getConfigurator()::apply,
+        canCoder.getConfigurator()::refresh,
+        CANcoderConfiguration::new,
+        CANcoderConfigEquality::isEqual);
+  }
+
+  private static ConfigurableDevice<Pigeon2Configuration> configurable(Pigeon2 pigeon) {
+    return new ConfigurableDevice<>(
+        "Pigeon 2 [" + pigeon.getDeviceID() + "]",
+        pigeon.getConfigurator()::apply,
+        pigeon.getConfigurator()::refresh,
+        Pigeon2Configuration::new,
+        Pigeon2ConfigEquality::isEqual);
+  }
+
+  private static ConfigurableDevice<CANrangeConfiguration> configurable(CANrange canRange) {
+    return new ConfigurableDevice<>(
+        "CANrange [" + canRange.getDeviceID() + "]",
+        canRange.getConfigurator()::apply,
+        canRange.getConfigurator()::refresh,
+        CANrangeConfiguration::new,
+        CANrangeConfigEquality::isEqual);
+  }
+
+  /**
+   * Applies the specified configuration to the specified device, reads the device's configuration
+   * back, and verifies that it matches. If applying or verifying fails, tries again, up to the
+   * specified number of times; each failure sets the specified alert, and the alert stays set if
+   * every try fails.
+   *
+   * @param device the device to which to apply the configuration
+   * @param config the configuration to apply
+   * @param alert the alert to set if the configuration isn't applied and verified
+   * @param numTries the number of times to try to apply and verify the configuration
+   * @return true if the configuration was applied and verified, false otherwise
+   */
+  private static <C> boolean applyAndVerify(
+      ConfigurableDevice<C> device, C config, Alert alert, int numTries) {
     for (int i = 0; i < numTries; i++) {
-      if (checkErrorAndRetry(() -> talon.getConfigurator().apply(config), alert)) {
-        // API says we applied config, lets make sure it's right
-        if (readAndVerifyConfiguration(talon, config, alert)) {
-          return true;
-        } else {
-          alert.setText(
-              "Failed to verify config for talon ["
-                  + talon.getDescription()
-                  + "] (attempt "
-                  + (i + 1)
-                  + " of "
-                  + numTries
-                  + ")");
-          alert.set(true);
-        }
+      String attempt = " (attempt " + (i + 1) + " of " + numTries + ")";
+      if (!checkErrorAndRetry(() -> device.apply().apply(config), alert)) {
+        alert.setText("Failed to apply config for " + device.description() + attempt);
+        alert.set(true);
+      } else if (readAndVerify(device, config, alert)) {
+        // the API says that the configuration was applied, and reading it back confirms it
+        return true;
       } else {
-        alert.setText(
-            "Failed to apply config for talon ["
-                + talon.getDescription()
-                + "] (attempt "
-                + (i + 1)
-                + " of "
-                + numTries
-                + ")");
+        alert.setText("Failed to verify config for " + device.description() + attempt);
         alert.set(true);
       }
     }
-    alert.setText("Failed to apply config for talon after " + numTries + " attempts");
+    alert.setText(
+        "Failed to apply config for " + device.description() + " after " + numTries + " attempts");
     alert.set(true);
     return false;
   }
 
   /**
-   * Reads the configuration from the specified TalonFX and verifies that it matches the specified
-   * configuration. If the configuration does not match, sets the specified alert.
+   * Reads the configuration from the specified device and verifies that it matches the specified
+   * configuration. If the configuration can't be read or doesn't match, sets the specified alert.
    *
-   * @param talon TalonFX from which to read the configuration
-   * @param config TalonFX configuration to verify
-   * @param alert alert to set if the configuration does not match
+   * @param device the device from which to read the configuration
+   * @param config the configuration that should have been applied
+   * @param alert the alert to set if the configuration can't be read or doesn't match
    * @return true if the configuration was read and matched, false otherwise
    */
-  public static boolean readAndVerifyConfiguration(
-      TalonFX talon, TalonFXConfiguration config, Alert alert) {
-    TalonFXConfiguration readConfig = new TalonFXConfiguration();
-    if (!checkErrorAndRetry(() -> talon.getConfigurator().refresh(readConfig), alert)) {
-      // could not get config!
-      alert.setText("Failed to read config for talon [" + talon.getDescription() + "]");
+  private static <C> boolean readAndVerify(ConfigurableDevice<C> device, C config, Alert alert) {
+    C readConfig = device.emptyConfig().get();
+    if (!checkErrorAndRetry(() -> device.refresh().apply(readConfig), alert)) {
+      alert.setText("Failed to read config for " + device.description());
       alert.set(true);
       return false;
-    } else if (!TalonFXConfigEquality.isEqual(config, readConfig)) {
-      // configs did not match
-      alert.setText("Configuration verification failed for talon [" + talon.getDescription() + "]");
-      alert.set(true);
-      return false;
-    } else {
-      // configs read and match, Talon OK
-      return true;
     }
+    if (!device.isEqual().test(config, readConfig)) {
+      alert.setText("Configuration verification failed for " + device.description());
+      alert.set(true);
+      return false;
+    }
+    return true;
   }
 
   /**
-   * Applies the specified configuration to the specified TalonFX and checks that the configuration
-   * was applied successfully. If not, retries five times; eventually, setting the specified alert
-   * if the number of tries is exceeded.
+   * Applies the specified configuration to the specified TalonFX, reads the TalonFX's configuration
+   * back, and verifies that it matches. If applying or verifying fails, tries again, up to five
+   * times; each failure sets the specified alert, and the alert stays set if every try fails.
    *
-   * @param talon TalonFX to which to apply the configuration
-   * @param config TalonFX configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @return true if the configuration was applied successfully, false otherwise
+   * @param talon the TalonFX to which to apply the configuration
+   * @param config the configuration to apply
+   * @param alert the alert to set if the configuration isn't applied and verified
+   * @return true if the configuration was applied and verified, false otherwise
    */
   public static boolean applyAndCheckConfiguration(
       TalonFX talon, TalonFXConfiguration config, Alert alert) {
-    return applyAndCheckConfiguration(talon, config, alert, 5);
+    return applyAndVerify(configurable(talon), config, alert, CONFIG_TRIES);
   }
 
   /**
-   * Applies the specified configuration to the specified CANcoder and checks that the configuration
-   * was applied successfully. If not, retries the specified number of tries; eventually, setting
-   * the specified alert if the number of tries is exceeded.
+   * Applies the specified configuration to the specified CANcoder, reads the CANcoder's
+   * configuration back, and verifies that it matches. If applying or verifying fails, tries again,
+   * up to five times; each failure sets the specified alert, and the alert stays set if every try
+   * fails.
    *
-   * @param canCoder CANcoder to which to apply the configuration
-   * @param config CANcoder configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @param numTries number of times to try to apply the configuration
-   * @return true if the configuration was applied successfully, false otherwise
-   */
-  public static boolean applyAndCheckConfiguration(
-      CANcoder canCoder, CANcoderConfiguration config, Alert alert, int numTries) {
-    for (int i = 0; i < numTries; i++) {
-      if (checkErrorAndRetry(() -> canCoder.getConfigurator().apply(config), alert)) {
-        // API says we applied config, lets make sure it's right
-        if (readAndVerifyConfiguration(canCoder, config, alert)) {
-          return true;
-        } else {
-          alert.setText(
-              "Failed to verify config for CANcoder ["
-                  + canCoder.getDeviceID()
-                  + "] (attempt "
-                  + (i + 1)
-                  + " of "
-                  + numTries
-                  + ")");
-          alert.set(true);
-        }
-      } else {
-        alert.setText(
-            "Failed to apply config for CANcoder ["
-                + canCoder.getDeviceID()
-                + "] (attempt "
-                + (i + 1)
-                + " of "
-                + numTries
-                + ")");
-        alert.set(true);
-      }
-    }
-    alert.setText("Failed to apply config for CANcoder after " + numTries + " attempts");
-    alert.set(true);
-    return false;
-  }
-
-  /**
-   * Reads the configuration from the specified CANcoder and verifies that it matches the specified
-   * configuration. If the configuration does not match, sets the specified alert.
-   *
-   * @param canCoder CANcoder to which to apply the configuration
-   * @param config CANcoder configuration to apply
-   * @param alert alert to set if the configuration does not match
-   * @return true if the configuration was read and matched, false otherwise
-   */
-  public static boolean readAndVerifyConfiguration(
-      CANcoder canCoder, CANcoderConfiguration config, Alert alert) {
-    CANcoderConfiguration readConfig = new CANcoderConfiguration();
-    if (!checkErrorAndRetry(() -> canCoder.getConfigurator().refresh(readConfig), alert)) {
-      // could not get config!
-      alert.setText("Failed to read config for CANcoder [" + canCoder.getDeviceID() + "]");
-      alert.set(true);
-      return false;
-    } else if (!CANcoderConfigEquality.isEqual(config, readConfig)) {
-      // configs did not match
-      alert.setText(
-          "Configuration verification failed for CANcoder [" + canCoder.getDeviceID() + "]");
-      alert.set(true);
-      return false;
-    } else {
-      // configs read and match, Talon OK
-      return true;
-    }
-  }
-
-  /**
-   * Applies the specified configuration to the specified CANcoder and checks that the configuration
-   * was applied successfully. If not, retries five times; eventually, setting the specified alert
-   * if the number of tries is exceeded.
-   *
-   * @param canCoder CANcoder to which to apply the configuration
-   * @param config CANcoder configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @return true if the configuration was applied successfully, false otherwise
+   * @param canCoder the CANcoder to which to apply the configuration
+   * @param config the configuration to apply
+   * @param alert the alert to set if the configuration isn't applied and verified
+   * @return true if the configuration was applied and verified, false otherwise
    */
   public static boolean applyAndCheckConfiguration(
       CANcoder canCoder, CANcoderConfiguration config, Alert alert) {
-    return applyAndCheckConfiguration(canCoder, config, alert, 5);
+    return applyAndVerify(configurable(canCoder), config, alert, CONFIG_TRIES);
   }
 
   /**
-   * Applies the specified configuration to the specified Pigeon 2 and checks that the configuration
-   * was applied successfully. If not, retries the specified number of tries; eventually, setting
-   * the specified alert if the number of tries is exceeded.
+   * Applies the specified configuration to the specified Pigeon 2, reads the Pigeon 2's
+   * configuration back, and verifies that it matches. If applying or verifying fails, tries again,
+   * up to five times; each failure sets the specified alert, and the alert stays set if every try
+   * fails.
    *
-   * @param pigeon Pigeon 2 to which to apply the configuration
-   * @param config Pigeon 2 configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @param numTries number of times to try to apply the configuration
-   * @return true if the configuration was applied successfully, false otherwise
-   */
-  public static boolean applyAndCheckConfiguration(
-      Pigeon2 pigeon, Pigeon2Configuration config, Alert alert, int numTries) {
-    for (int i = 0; i < numTries; i++) {
-      if (checkErrorAndRetry(() -> pigeon.getConfigurator().apply(config), alert)) {
-        // API says we applied config, lets make sure it's right
-        if (readAndVerifyConfiguration(pigeon, config, alert)) {
-          return true;
-        } else {
-          alert.setText(
-              "Failed to verify config for Pigeon 2 ["
-                  + pigeon.getDeviceID()
-                  + "] (attempt "
-                  + (i + 1)
-                  + " of "
-                  + numTries
-                  + ")");
-          alert.set(true);
-        }
-      } else {
-        alert.setText(
-            "Failed to apply config for Pigeon 2 ["
-                + pigeon.getDeviceID()
-                + "] (attempt "
-                + (i + 1)
-                + " of "
-                + numTries
-                + ")");
-        alert.set(true);
-      }
-    }
-    alert.setText("Failed to apply config for Pigeon 2 after " + numTries + " attempts");
-    alert.set(true);
-    return false;
-  }
-
-  /**
-   * Reads the configuration from the specified Pigeon 2 and verifies that it matches the specified
-   * configuration. If the configuration does not match, sets the specified alert.
-   *
-   * @param pigeon Pigeon 2 from which to read the configuration
-   * @param config Pigeon 2 configuration that should have been applied
-   * @param alert alert to set if the configuration does not match
-   * @return true if the configuration was read and matched, false otherwise
-   */
-  public static boolean readAndVerifyConfiguration(
-      Pigeon2 pigeon, Pigeon2Configuration config, Alert alert) {
-    Pigeon2Configuration readConfig = new Pigeon2Configuration();
-    if (!checkErrorAndRetry(() -> pigeon.getConfigurator().refresh(readConfig), alert)) {
-      alert.setText("Failed to read config for Pigeon 2 [" + pigeon.getDeviceID() + "]");
-      alert.set(true);
-      return false;
-    } else if (!Pigeon2ConfigEquality.isEqual(config, readConfig)) {
-      alert.setText(
-          "Configuration verification failed for Pigeon 2 [" + pigeon.getDeviceID() + "]");
-      alert.set(true);
-      return false;
-    } else {
-      return true;
-    }
-  }
-
-  /**
-   * Applies the specified configuration to the specified Pigeon 2 and checks that the configuration
-   * was applied successfully. If not, retries five times; eventually, setting the specified alert
-   * if the number of tries is exceeded.
-   *
-   * @param pigeon Pigeon 2 to which to apply the configuration
-   * @param config Pigeon 2 configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @return true if the configuration was applied successfully, false otherwise
+   * @param pigeon the Pigeon 2 to which to apply the configuration
+   * @param config the configuration to apply
+   * @param alert the alert to set if the configuration isn't applied and verified
+   * @return true if the configuration was applied and verified, false otherwise
    */
   public static boolean applyAndCheckConfiguration(
       Pigeon2 pigeon, Pigeon2Configuration config, Alert alert) {
-    return applyAndCheckConfiguration(pigeon, config, alert, 5);
+    return applyAndVerify(configurable(pigeon), config, alert, CONFIG_TRIES);
   }
 
   /**
-   * Applies the specified configuration to the specified CANrange and checks that the configuration
-   * was applied successfully. If not, retries the specified number of tries; eventually, setting
-   * the specified alert if the number of tries is exceeded.
+   * Applies the specified configuration to the specified CANrange, reads the CANrange's
+   * configuration back, and verifies that it matches. If applying or verifying fails, tries again,
+   * up to five times; each failure sets the specified alert, and the alert stays set if every try
+   * fails.
    *
-   * @param canRange CANrange to which to apply the configuration
-   * @param config CANrange configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @param numTries number of times to try to apply the configuration
-   * @return true if the configuration was applied successfully, false otherwise
-   */
-  public static boolean applyAndCheckConfiguration(
-      CANrange canRange, CANrangeConfiguration config, Alert alert, int numTries) {
-    for (int i = 0; i < numTries; i++) {
-      if (checkErrorAndRetry(() -> canRange.getConfigurator().apply(config), alert)) {
-        // API says we applied config, lets make sure it's right
-        if (readAndVerifyConfiguration(canRange, config, alert)) {
-          return true;
-        } else {
-          alert.setText(
-              "Failed to verify config for CANrange ["
-                  + canRange.getDeviceID()
-                  + "] (attempt "
-                  + (i + 1)
-                  + " of "
-                  + numTries
-                  + ")");
-          alert.set(true);
-        }
-      } else {
-        alert.setText(
-            "Failed to apply config for CANcoder ["
-                + canRange.getDeviceID()
-                + "] (attempt "
-                + (i + 1)
-                + " of "
-                + numTries
-                + ")");
-        alert.set(true);
-      }
-    }
-    alert.setText("Failed to apply config for CANrange after " + numTries + " attempts");
-    alert.set(true);
-    return false;
-  }
-
-  /**
-   * Reads the configuration from the specified CANrange and verifies that it matches the specified
-   * configuration. If the configuration does not match, sets the specified alert.
-   *
-   * @param canRange CANrange to which to apply the configuration
-   * @param config CANrange configuration to apply
-   * @param alert alert to set if the configuration does not match
-   * @return true if the configuration was read and matched, false otherwise
-   */
-  public static boolean readAndVerifyConfiguration(
-      CANrange canRange, CANrangeConfiguration config, Alert alert) {
-    CANrangeConfiguration readConfig = new CANrangeConfiguration();
-    if (!checkErrorAndRetry(() -> canRange.getConfigurator().refresh(readConfig), alert)) {
-      // could not get config!
-      alert.setText("Failed to read config for CANrange [" + canRange.getDeviceID() + "]");
-      alert.set(true);
-      return false;
-    } else if (!CANrangeConfigEquality.isEqual(config, readConfig)) {
-      // configs did not match
-      alert.setText(
-          "Configuration verification failed for CANrange [" + canRange.getDeviceID() + "]");
-      alert.set(true);
-      return false;
-    } else {
-      // configs read and match, Talon OK
-      return true;
-    }
-  }
-
-  /**
-   * Applies the specified configuration to the specified CANrange and checks that the configuration
-   * was applied successfully. If not, retries five times; eventually, setting the specified alert
-   * if the number of tries is exceeded.
-   *
-   * @param canRange CANrange to which to apply the configuration
-   * @param config CANrange configuration to apply
-   * @param alert alert to set if the configuration is not applied successfully
-   * @return true if the configuration was applied successfully, false otherwise
+   * @param canRange the CANrange to which to apply the configuration
+   * @param config the configuration to apply
+   * @param alert the alert to set if the configuration isn't applied and verified
+   * @return true if the configuration was applied and verified, false otherwise
    */
   public static boolean applyAndCheckConfiguration(
       CANrange canRange, CANrangeConfiguration config, Alert alert) {
-    return applyAndCheckConfiguration(canRange, config, alert, 5);
+    return applyAndVerify(configurable(canRange), config, alert, CONFIG_TRIES);
   }
 
   // Copyright (c) 2025 FRC 6328
