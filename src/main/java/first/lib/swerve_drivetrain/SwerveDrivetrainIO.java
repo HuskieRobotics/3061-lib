@@ -4,6 +4,7 @@ import com.ctre.phoenix6.Utils;
 import first.lib.swerve_drivetrain.SwerveDrivetrainConstants.SysIDCharacterizationMode;
 import java.util.Optional;
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
@@ -16,6 +17,7 @@ import org.wpilib.math.numbers.N3;
 import org.wpilib.units.measure.Force;
 
 @java.lang.SuppressWarnings({"java:S1104"})
+@GenerateBlank
 public interface SwerveDrivetrainIO {
   @AutoLog
   public static class SwerveIOInputs {
@@ -134,14 +136,14 @@ public interface SwerveDrivetrainIO {
   }
 
   /** Updates the set of loggable inputs. */
-  public default void updateInputs(SwerveDrivetrainIOInputsCollection inputs) {}
+  public void updateInputs(SwerveDrivetrainIOInputsCollection inputs);
 
   /**
    * Sets the swerve modules in the x-stance orientation. In this orientation the wheels are aligned
    * to make an 'X'. This prevents the robot from rolling on an inclined surface and makes it more
    * difficult for other robots to push the robot, which is useful when shooting.
    */
-  public default void holdXStance() {}
+  public void holdXStance();
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x, y, and
@@ -155,11 +157,11 @@ public interface SwerveDrivetrainIO {
    * @param rotationalVelocity the desired rotational velocity
    * @param isOpenLoop true for open-loop control; false for closed-loop control
    */
-  public default void driveFieldRelative(
+  public void driveFieldRelative(
       double xVelocityMPS,
       double yVelocityMPS,
       double rotationalVelocityRadiansPerSecond,
-      boolean isOpenLoop) {}
+      boolean isOpenLoop);
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x and y
@@ -173,8 +175,8 @@ public interface SwerveDrivetrainIO {
    * @param targetDirection the desired direction the robot should face
    * @param isOpenLoop true for open-loop control; false for closed-loop control
    */
-  public default void driveFieldRelativeFacingAngle(
-      double xVelocityMPS, double yVelocityMPS, Rotation2d targetDirection, boolean isOpenLoop) {}
+  public void driveFieldRelativeFacingAngle(
+      double xVelocityMPS, double yVelocityMPS, Rotation2d targetDirection, boolean isOpenLoop);
 
   /**
    * Sets the swerve modules wheels to point in the specified direction. The direction is specified
@@ -184,7 +186,7 @@ public interface SwerveDrivetrainIO {
    *
    * @param targetDirection the desired direction each swerve module wheel should face
    */
-  public default void pointWheelsAt(Rotation2d targetDirection) {}
+  public void pointWheelsAt(Rotation2d targetDirection);
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x, y, and
@@ -198,11 +200,11 @@ public interface SwerveDrivetrainIO {
    * @param rotationalVelocity the desired rotational velocity
    * @param isOpenLoop true for open-loop control; false for closed-loop control
    */
-  public default void driveRobotRelative(
+  public void driveRobotRelative(
       double xVelocityMPS,
       double yVelocityMPS,
       double rotationalVelocityRadiansPerSecond,
-      boolean isOpenLoop) {}
+      boolean isOpenLoop);
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x, y, and
@@ -214,7 +216,7 @@ public interface SwerveDrivetrainIO {
    * @param velocities the desired chassis velocities
    * @param isOpenLoop true for open-loop control; false for closed-loop control
    */
-  public default void applyRobotSpeeds(ChassisVelocities velocities, boolean isOpenLoop) {}
+  public void applyRobotSpeeds(ChassisVelocities velocities, boolean isOpenLoop);
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x, y, and
@@ -228,10 +230,10 @@ public interface SwerveDrivetrainIO {
    * @param forcesY the robot-centric wheel forces in the y direction
    * @param isOpenLoop true for open-loop control; false for closed-loop control
    */
-  public default void applyRobotSpeeds(
-      ChassisVelocities velocities, Force[] forcesX, Force[] forcesY, boolean isOpenLoop) {}
+  public void applyRobotSpeeds(
+      ChassisVelocities velocities, Force[] forcesX, Force[] forcesY, boolean isOpenLoop);
 
-  public default void setDriveCurrent(double currentAmps) {}
+  public void setDriveCurrent(double currentAmps);
 
   /**
    * Applies the specified characterization mode to the drivetrain with the specified value. This is
@@ -240,7 +242,7 @@ public interface SwerveDrivetrainIO {
    * @param mode the specified characterization mode
    * @param value the value to apply to the characterization mode
    */
-  public default void applySysIdCharacterization(SysIDCharacterizationMode mode, double value) {}
+  public void applySysIdCharacterization(SysIDCharacterizationMode mode, double value);
 
   /**
    * Sets the robot's center of rotation. The origin is at the center of the robot. The positive x
@@ -248,7 +250,7 @@ public interface SwerveDrivetrainIO {
    *
    * @param centerOfRotation the center of rotation of the robot (in units of meters)
    */
-  public default void setCenterOfRotation(Translation2d centerOfRotation) {}
+  public void setCenterOfRotation(Translation2d centerOfRotation);
 
   /**
    * Sets the brake mode of the drivetrain.
@@ -256,7 +258,7 @@ public interface SwerveDrivetrainIO {
    * @param enableDrive true to enable brake mode for drive motors; false to disable
    * @param enableSteer true to enable brake mode for steer motors; false to disable
    */
-  public default void setBrakeMode(boolean enableDrive, boolean enableSteer) {}
+  public void setBrakeMode(boolean enableDrive, boolean enableSteer);
 
   /**
    * Sets the custom odometry of the robot to the specified pose. This method should only be invoked
@@ -266,7 +268,7 @@ public interface SwerveDrivetrainIO {
    *
    * @param pose the specified pose to which is set the odometry
    */
-  public default void resetPose(Pose2d pose) {}
+  public void resetPose(Pose2d pose);
 
   /**
    * Return the custom pose at a given timestamp, if the buffer is not empty.
@@ -278,6 +280,8 @@ public interface SwerveDrivetrainIO {
    *     converted to the correct timebase using {@link Utils#fpgaToCurrentTime}.
    * @return The pose at the given timestamp (or Optional.empty() if the buffer is empty).
    */
+  // the only default method: @GenerateBlank requires every abstract method to return void, and the
+  // generated SwerveDrivetrainIOBlank inherits this
   public default Optional<Pose2d> samplePoseAt(double timestamp) {
     return Optional.empty();
   }
@@ -296,8 +300,8 @@ public interface SwerveDrivetrainIO {
    *     in meters, y position in meters, and heading in radians). Increase these numbers to trust
    *     the vision pose measurement less.
    */
-  public default void addVisionMeasurement(
+  public void addVisionMeasurement(
       Pose2d visionRobotPoseMeters,
       double timestampSeconds,
-      Matrix<N3, N1> visionMeasurementStdDevs) {}
+      Matrix<N3, N1> visionMeasurementStdDevs);
 }

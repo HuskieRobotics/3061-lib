@@ -78,7 +78,7 @@ public class BFG extends SubsystemBase {
    */
   public static BFG getInstance() {
     if (instance == null) {
-      BFGIO io = new BFGIO() {};
+      BFGIO io = new BFGIOBlank();
       int canID = RobotConfig.getInstance().getBFGCANID();
       if (Constants.getMode() == Constants.Mode.SIM && canID != -1) {
         // the simulated BFG draws the simulated motors' current, as measured by the energy monitor

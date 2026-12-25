@@ -7,6 +7,7 @@ package first.lib.gyro;
 import static org.wpilib.units.Units.*;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 
@@ -23,6 +24,7 @@ import org.wpilib.units.measure.AngularVelocity;
  * that its updateInputs method is called just once via another periodic method. (This requires some
  * coordination.)
  */
+@GenerateBlank
 public interface GyroIO {
   @AutoLog
   public static class GyroIOInputs {
@@ -40,5 +42,5 @@ public interface GyroIO {
    *
    * @param inputs the inputs to update
    */
-  public default void updateInputs(GyroIOInputs inputs) {}
+  public void updateInputs(GyroIOInputs inputs);
 }

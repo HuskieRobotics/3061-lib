@@ -73,4 +73,10 @@ public class BFGIOSim implements BFGIO {
     inputs.capacityAh = CAPACITY_AH;
     inputs.ratedCapacityAh = CAPACITY_AH;
   }
+
+  @Override
+  public void updateMatchInputs(BFGMatchIOInputs inputs) {
+    // the simulated BFG doesn't summarize matches as the real one does; the inputs keep their
+    // defaults
+  }
 }

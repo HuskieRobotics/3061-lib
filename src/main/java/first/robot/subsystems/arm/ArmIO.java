@@ -1,7 +1,9 @@
 package first.robot.subsystems.arm;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
+@GenerateBlank
 public interface ArmIO {
 
   // The inputs class for a subsystem usually contains the stator and supply currents, temperature,
@@ -24,9 +26,9 @@ public interface ArmIO {
   }
 
   /** Updates the set of loggable inputs. */
-  public default void updateInputs(ArmIOInputs inputs) {}
+  public void updateInputs(ArmIOInputs inputs);
 
-  public default void setAngleMotorVoltage(double voltage) {}
+  public void setAngleMotorVoltage(double voltage);
 
-  public default void setAngleRotations(double angle) {}
+  public void setAngleRotations(double angle);
 }

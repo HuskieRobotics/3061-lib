@@ -1,8 +1,10 @@
 package first.robot.subsystems.manipulator;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
 /** Generic subsystem hardware interface. */
+@GenerateBlank
 public interface ManipulatorIO {
   // The inputs class for a subsystem usually contains the stator and supply currents, temperature,
   // voltage (or current), and, depending on the control mode, additional fields related to position
@@ -23,7 +25,7 @@ public interface ManipulatorIO {
     double manipulatorVelocityRPS = 0.0;
   }
 
-  public default void updateInputs(ManipulatorIOInputs inputs) {}
+  public void updateInputs(ManipulatorIOInputs inputs);
 
-  public default void setManipulatorVoltage(double volts) {}
+  public void setManipulatorVoltage(double volts);
 }

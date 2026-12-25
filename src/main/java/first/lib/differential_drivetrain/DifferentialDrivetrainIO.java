@@ -2,9 +2,11 @@ package first.lib.differential_drivetrain;
 
 import first.lib.swerve_drivetrain.SwerveDrivetrainConstants.SysIDCharacterizationMode;
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.units.measure.Force;
 
+@GenerateBlank
 public interface DifferentialDrivetrainIO {
   @AutoLog
   public static class DifferentialDrivetrainIOInputs {
@@ -30,7 +32,7 @@ public interface DifferentialDrivetrainIO {
   }
 
   /** Updates the set of loggable inputs. */
-  public default void updateInputs(DifferentialDrivetrainIOInputs inputs) {}
+  public void updateInputs(DifferentialDrivetrainIOInputs inputs);
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x, y, and
@@ -43,8 +45,8 @@ public interface DifferentialDrivetrainIO {
    * @param rotationalVelocity the desired rotational velocity
    * @param isOpenLoop true for open-loop control; false for closed-loop control
    */
-  public default void driveRobotRelative(
-      double xVelocityMPS, double rotationalVelocityRPS, boolean isOpenLoop) {}
+  public void driveRobotRelative(
+      double xVelocityMPS, double rotationalVelocityRPS, boolean isOpenLoop);
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x, y, and
@@ -58,8 +60,8 @@ public interface DifferentialDrivetrainIO {
    * @param forcesY the robot-centric wheel forces in the y direction
    * @param isOpenLoop true for open-loop control; false for closed-loop control
    */
-  public default void applyRobotVelocities(
-      ChassisVelocities velocities, Force[] forcesX, Force[] forcesY, boolean isOpenLoop) {}
+  public void applyRobotVelocities(
+      ChassisVelocities velocities, Force[] forcesX, Force[] forcesY, boolean isOpenLoop);
 
   /**
    * Applies the specified characterization mode to the drivetrain with the specified value. This is
@@ -68,5 +70,5 @@ public interface DifferentialDrivetrainIO {
    * @param mode the specified characterization mode
    * @param value the value to apply to the characterization mode
    */
-  public default void applySysIdCharacterization(SysIDCharacterizationMode mode, double value) {}
+  public void applySysIdCharacterization(SysIDCharacterizationMode mode, double value);
 }
