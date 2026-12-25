@@ -51,6 +51,14 @@ public class SelfCheckingPhoenixMotor implements SelfChecking {
           new SubsystemFault(
               String.format("[%s]: Device temperature exceeded limit", label), true));
     }
+    if (motor.getFault_FollowerMissingLeader().getValue() == Boolean.TRUE) {
+      faults.add(
+          new SubsystemFault(
+              String.format(
+                  "[%s]: The leader Talon for this follower is not on its CAN bus, or the leader's"
+                      + " DutyCycle, MotorVoltage, or TorqueCurrent status signal is disabled",
+                  label)));
+    }
     if (motor.getFault_FusedSensorOutOfSync().getValue() == Boolean.TRUE) {
       faults.add(new SubsystemFault(String.format("[%s]: Remote sensor is out of sync", label)));
     }
@@ -127,6 +135,15 @@ public class SelfCheckingPhoenixMotor implements SelfChecking {
       faults.add(
           new SubsystemFault(
               String.format("[%s]: [STICKY] Device temperature exceeded limit", label), true));
+    }
+    if (motor.getStickyFault_FollowerMissingLeader().getValue() == Boolean.TRUE) {
+      faults.add(
+          new SubsystemFault(
+              String.format(
+                  "[%s]: [STICKY] The leader Talon for this follower is not on its CAN bus, or the"
+                      + " leader's DutyCycle, MotorVoltage, or TorqueCurrent status signal is"
+                      + " disabled",
+                  label)));
     }
     if (motor.getStickyFault_FusedSensorOutOfSync().getValue() == Boolean.TRUE) {
       faults.add(
