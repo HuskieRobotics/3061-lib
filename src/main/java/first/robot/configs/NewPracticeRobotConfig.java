@@ -432,11 +432,6 @@ public class NewPracticeRobotConfig extends RobotConfig {
   }
 
   @Override
-  public int getPneumaticsHubCANID() {
-    return 0;
-  }
-
-  @Override
   public double getMoveToPathFinalVelocityMPS() {
     return SQUARING_SPEED_MPS;
   }

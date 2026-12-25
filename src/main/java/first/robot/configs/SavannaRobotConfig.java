@@ -531,11 +531,6 @@ public class SavannaRobotConfig extends RobotConfig {
   }
 
   @Override
-  public int getPneumaticsHubCANID() {
-    return 0;
-  }
-
-  @Override
   public int getBFGCANID() {
     return 0;
   }

@@ -176,9 +176,4 @@ public class XRPRobotConfig extends RobotConfig {
   public double getWheelCOF() {
     return WHEEL_COEFFICIENT_OF_FRICTION;
   }
-
-  @Override
-  public int getPneumaticsHubCANID() {
-    return 0;
-  }
 }

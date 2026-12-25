@@ -1,11 +1,11 @@
 # 3061-lib </br>
 
-Huskie Robotics, FRC Team 3061's, starter project and library focused on a swerve-based drivetrain. Supports Swerve Drive Specialties (SDS) MK4/MK4i/MK4n/MK5n swerve modules using devices from Cross the Road Electronics (CTRE): 2 Falcon 500 / Kraken motors and a CTRE CANCoder, a CTRE Pigeon Gyro along with REV Robotics power distribution hub and pneumatics hub. While, due to the hardware abstraction layer, this code can be adapted to other motor controllers, encoders, and gyros as well as different swerve module designs, only CTRE devices and SDS swerve modules are supported "out of the box."
+Huskie Robotics, FRC Team 3061's, starter project and library focused on a swerve-based drivetrain. Supports Swerve Drive Specialties (SDS) MK4/MK4i/MK4n/MK5n swerve modules using devices from Cross the Road Electronics (CTRE): 2 Falcon 500 / Kraken motors and a CTRE CANCoder, and a CTRE Pigeon Gyro. While, due to the hardware abstraction layer, this code can be adapted to other motor controllers, encoders, and gyros as well as different swerve module designs, only CTRE devices and SDS swerve modules are supported "out of the box."
 
 **Is 3061-lib a Good Fit for Your Team?**
 ----
 * If you just want to get your new serve drive up and running, there are less complicated options. For example, if you are using all CTRE hardware, you should use their [Swerve Project Generator](https://pro.docs.ctr-electronics.com/en/latest/docs/tuner/tuner-swerve/index.html).
-* While 3061-lib has the potential to support Rev motors and sensors, that requires some work on your part. You may find AdvantageKit's [Swerve Drive Projects](https://docs.advantagekit.org/getting-started/template-projects/spark-swerve-template) more helpful.
+* While 3061-lib has the potential to support REV motors and sensors, that requires some work on your part, starting with adding REV's library (REVLib), which 3061-lib doesn't include. You may find AdvantageKit's [Swerve Drive Projects](https://docs.advantagekit.org/getting-started/template-projects/spark-swerve-template) more helpful.
 * If your team is interested in incorporating the following features, 3061-lib may be a good fit for your team.
 
 **Is Your Team Using 3061-lib?**
@@ -17,7 +17,6 @@ Huskie Robotics, FRC Team 3061's, starter project and library focused on a swerv
 ----
 * git must be installed as the GVersion plugin depends upon it
 * [CTRE's Phoenix 6](https://store.ctr-electronics.com/software/) (both free and licensed options are supported)
-* [RevLib](https://docs.revrobotics.com/sparkmax/software-resources/spark-max-api-information)
 * [AdvantageKit](https://github.com/Mechanical-Advantage/AdvantageKit/blob/main/README.md)
 * [PathPlanner](https://github.com/mjansen4857/pathplanner)
 * [PhotonLib](https://photonvision.org)
@@ -135,7 +134,6 @@ To add an additional robot, create a new subclass of ```RobotConfig``` (you can 
 ----
 * MK4/MK4i code initially from Team 364's [BaseFalconSwerve](https://github.com/Team364/BaseFalconSwerve)
 * general AdvantageKit logging code, AdvantageKit-enabled Gyro classes, swerve module simulation, and drive characterization initially from Mechanical Advantage's [SwerveDevelopment](https://github.com/Mechanical-Advantage/SwerveDevelopment)
-* AdvantageKit-enabled pneumatics classes initially from Mechanical Advantage's 2022 [robot code](https://github.com/Mechanical-Advantage/RobotCode2022)
 * AdvantageKit-enabled framework code and LED class initially from Mechanical Advantage's 2023 [robot code](https://github.com/Mechanical-Advantage/RobotCode2023)
 * FaultReporter (originally AdvancedSubsystem), SubsystemFault, SelfChecking classes initially from [Ranger Robotics](https://github.com/3015RangerRobotics/2023Public)
 * TimeSyncServer ported to Java from PhotonVision's [time sync server for Python](https://github.com/PhotonVision/photonvision/blob/main/photon-lib/py/photonlibpy/timesync/time_sync_server.py) (MIT license)
