@@ -1,8 +1,10 @@
 package first.robot.subsystems.elevator;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
 /** Generic subsystem hardware interface. */
+@GenerateBlank
 public interface ElevatorIO {
 
   // The inputs class for a subsystem usually contains the stator and supply currents, temperature,
@@ -38,16 +40,16 @@ public interface ElevatorIO {
   }
 
   /** Updates the set of loggable inputs. */
-  public default void updateInputs(ElevatorIOInputs inputs) {}
+  public void updateInputs(ElevatorIOInputs inputs);
 
   /**
    * Set the motor position to the specified value in degrees.
    *
    * @param position the position to set the motor to in degrees
    */
-  public default void setPositionMeters(double positionMeters) {}
+  public void setPositionMeters(double positionMeters);
 
-  public default void zeroPosition() {}
+  public void zeroPosition();
 
-  public default void setMotorVoltage(double volts) {}
+  public void setMotorVoltage(double volts);
 }

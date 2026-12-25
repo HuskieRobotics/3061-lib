@@ -12,11 +12,12 @@ import first.lib.differential_drivetrain.DifferentialDrivetrainIOXRP;
 import first.lib.energy.EnergyMonitor;
 import first.lib.leds.LEDs;
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
-import first.lib.swerve_drivetrain.SwerveDrivetrainIO;
+import first.lib.swerve_drivetrain.SwerveDrivetrainIOBlank;
 import first.lib.swerve_drivetrain.SwerveDrivetrainIOCTRE;
 import first.lib.util.FieldConstants;
 import first.lib.vision.Vision;
 import first.lib.vision.VisionIO;
+import first.lib.vision.VisionIOBlank;
 import first.lib.vision.VisionIONorthstar;
 import first.lib.vision.VisionIONorthstarSim;
 import first.robot.Constants.Mode;
@@ -35,14 +36,14 @@ import first.robot.configs.XRPRobotConfig;
 import first.robot.operator_interface.OISelector;
 import first.robot.operator_interface.OperatorInterface;
 import first.robot.subsystems.arm.Arm;
-import first.robot.subsystems.arm.ArmIO;
+import first.robot.subsystems.arm.ArmIOBlank;
 import first.robot.subsystems.arm.ArmIOXRP;
 import first.robot.subsystems.elevator.Elevator;
-import first.robot.subsystems.elevator.ElevatorIO;
+import first.robot.subsystems.elevator.ElevatorIOBlank;
 import first.robot.subsystems.manipulator.Manipulator;
-import first.robot.subsystems.manipulator.ManipulatorIO;
+import first.robot.subsystems.manipulator.ManipulatorIOBlank;
 import first.robot.subsystems.shooter.Shooter;
-import first.robot.subsystems.shooter.ShooterIO;
+import first.robot.subsystems.shooter.ShooterIOBlank;
 import first.robot.visualizations.RobotVisualization;
 import java.util.Optional;
 import org.wpilib.command2.Commands;
@@ -140,20 +141,20 @@ public class RobotContainer {
       }
 
     } else {
-      swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
+      swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIOBlank());
 
       CameraConfig[] cameraConfigs = config.getCameraConfigs();
       VisionIO[] visionIOs = new VisionIO[cameraConfigs.length];
       for (int i = 0; i < visionIOs.length; i++) {
-        visionIOs[i] = new VisionIO() {};
+        visionIOs[i] = new VisionIOBlank();
       }
       vision = new Vision(visionIOs);
 
       // FIXME: initialize other subsystems
-      arm = new Arm(new ArmIO() {});
-      elevator = new Elevator(new ElevatorIO() {});
-      manipulator = new Manipulator(new ManipulatorIO() {});
-      shooter = new Shooter(new ShooterIO() {});
+      arm = new Arm(new ArmIOBlank());
+      elevator = new Elevator(new ElevatorIOBlank());
+      manipulator = new Manipulator(new ManipulatorIOBlank());
+      shooter = new Shooter(new ShooterIOBlank());
       visualization = new RobotVisualization(elevator);
     }
 
@@ -218,10 +219,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
@@ -236,10 +237,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
@@ -267,10 +268,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
@@ -279,28 +280,28 @@ public class RobotContainer {
     vision = new Vision(new VisionIO[] {});
 
     arm = new Arm(new ArmIOXRP());
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
   private void createPracticeBoardSubsystems() {
     // change the following to connect the subsystem being tested to actual hardware
-    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
+    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIOBlank());
     vision = new Vision(new VisionIO[] {});
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
   private void createNorthstarTestPlatformSubsystems() {
     // change the following to connect the subsystem being tested to actual hardware
-    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
+    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIOBlank());
 
     CameraConfig[] cameraConfigs = config.getCameraConfigs();
     VisionIO[] visionIOs = new VisionIO[cameraConfigs.length];
@@ -310,10 +311,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 

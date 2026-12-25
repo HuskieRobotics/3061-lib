@@ -20,4 +20,9 @@ public class ArmIOXRP implements ArmIO {
   public void setAngleRotations(double angleRotations) {
     armMotor.setAngle(UnitConversions.rotationsToDegrees(angleRotations));
   }
+
+  @Override
+  public void setAngleMotorVoltage(double voltage) {
+    // the XRP's arm is a servo, which is commanded to an angle and can't be driven by a voltage
+  }
 }

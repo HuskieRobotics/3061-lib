@@ -134,8 +134,11 @@ class VisionTest {
     }
   }
 
-  /** A camera that reports the observations that the test gives it. */
-  private static class FakeCamera implements VisionIO {
+  /**
+   * A camera that reports the observations that the test gives it. Its other methods are the
+   * generated blank IO's no-ops.
+   */
+  private static class FakeCamera extends VisionIOBlank {
     private final List<PoseObservation> observations = new ArrayList<>();
 
     @Override
