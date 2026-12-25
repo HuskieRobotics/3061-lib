@@ -664,13 +664,6 @@ public abstract class RobotConfig {
   }
 
   /**
-   * Returns the CAN ID of the pneumatics hub. Must be overridden.
-   *
-   * @return the CAN ID of the pneumatics hub
-   */
-  public abstract int getPneumaticsHubCANID();
-
-  /**
    * Returns the CAN ID of the Playing With Fusion Battery Fuel Gauge (BFG). Defaults to -1, which
    * indicates that the robot doesn't have a BFG.
    *
@@ -688,37 +681,6 @@ public abstract class RobotConfig {
    */
   public CANPort getBFGCANPort() {
     return CANPort.CAN_S0;
-  }
-
-  /**
-   * Returns the analog input channel number to which the flow sensor is connected. Defaults to 0.
-   *
-   * @return the analog input channel number to which the flow sensor is connected
-   */
-  public int getFlowSensorChannel() {
-    return 0;
-  }
-
-  /**
-   * Returns the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   * upstream of the regulator (i.e., high pressure). Defaults to 0.
-   *
-   * @return the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   *     upstream of the regulator (i.e., high pressure)
-   */
-  public int getRevHighPressureSensorChannel() {
-    return 0;
-  }
-
-  /**
-   * Returns the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   * downstream of the regulator (i.e., low pressure). Defaults to 1.
-   *
-   * @return the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   *     downstream of the regulator (i.e., low pressure)
-   */
-  public int getRevLowPressureSensorChannel() {
-    return 1;
   }
 
   /**

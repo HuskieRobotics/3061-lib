@@ -92,12 +92,6 @@ public class DefaultRobotConfig extends RobotConfig {
   private static final Transform3d ROBOT_TO_CAMERA =
       new Transform3d(new Translation3d(0, 0, 0), new Rotation3d(0, 0, 0));
 
-  // FIXME: specify the configuration for pneumatics
-  private static final int PNEUMATICS_HUB_ID = 20;
-  private static final int FLOW_SENSOR_CHANNEL = 0;
-  private static final int REV_HIGH_PRESSURE_SENSOR_CHANNEL = 0;
-  private static final int REV_LOW_PRESSURE_SENSOR_CHANNEL = 1;
-
   // FIXME: specify maximum velocity and acceleration and tune PID values for auto paths
   private static final double AUTO_DRIVE_P_CONTROLLER = 5.0;
   private static final double AUTO_DRIVE_I_CONTROLLER = 0.0;
@@ -406,26 +400,6 @@ public class DefaultRobotConfig extends RobotConfig {
   @Override
   public double getDriveToPoseThetaToleranceRad() {
     return DRIVE_TO_POSE_THETA_TOLERANCE_RADIANS;
-  }
-
-  @Override
-  public int getPneumaticsHubCANID() {
-    return PNEUMATICS_HUB_ID;
-  }
-
-  @Override
-  public int getFlowSensorChannel() {
-    return FLOW_SENSOR_CHANNEL;
-  }
-
-  @Override
-  public int getRevHighPressureSensorChannel() {
-    return REV_HIGH_PRESSURE_SENSOR_CHANNEL;
-  }
-
-  @Override
-  public int getRevLowPressureSensorChannel() {
-    return REV_LOW_PRESSURE_SENSOR_CHANNEL;
   }
 
   @Override

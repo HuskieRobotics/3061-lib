@@ -8,7 +8,6 @@ import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.Pigeon2;
 import com.ctre.phoenix6.hardware.TalonFX;
-import com.revrobotics.spark.SparkMax;
 import first.lib.Phoenix6Util;
 import first.lib.energy.EnergyMonitor;
 import first.lib.subsystem.selfcheck.*;
@@ -401,22 +400,6 @@ public class FaultReporter {
     SubsystemFaults subsystemFaults =
         subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
     subsystemFaults.hardware.add(new SelfCheckingPWMMotor(label, pwmMotor));
-    subsystemsFaults.put(subsystemName, subsystemFaults);
-  }
-
-  /**
-   * Registers a hardware device with the FaultReporter. This method should be invoked by the
-   * hardware-specific subsystem class to register all hardware devices associated with the
-   * subsystem. Refer to the configMotor method in the Subsystem class for an example.
-   *
-   * @param subsystemName the name of the subsystem that the hardware device is associated with
-   * @param label the label of the hardware device
-   * @param spark the hardware device to register
-   */
-  public void registerHardware(String subsystemName, String label, SparkMax spark) {
-    SubsystemFaults subsystemFaults =
-        subsystemsFaults.getOrDefault(subsystemName, new SubsystemFaults());
-    subsystemFaults.hardware.add(new SelfCheckingSparkMax(label, spark));
     subsystemsFaults.put(subsystemName, subsystemFaults);
   }
 

@@ -175,11 +175,6 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
   }
 
   @Override
-  public int getPneumaticsHubCANID() {
-    return 0;
-  }
-
-  @Override
   public double getRobotMaxVelocityMPS() {
     return 0.0;
   }
