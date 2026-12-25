@@ -15,10 +15,12 @@ import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignalCollection;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.CANrangeConfiguration;
+import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
 import com.ctre.phoenix6.hardware.ParentDevice;
+import com.ctre.phoenix6.hardware.Pigeon2;
 import com.ctre.phoenix6.hardware.TalonFX;
 import first.robot.Constants;
 import java.util.ArrayList;
@@ -286,6 +288,93 @@ public class Phoenix6Util {
   public static boolean applyAndCheckConfiguration(
       CANcoder canCoder, CANcoderConfiguration config, Alert alert) {
     return applyAndCheckConfiguration(canCoder, config, alert, 5);
+  }
+
+  /**
+   * Applies the specified configuration to the specified Pigeon 2 and checks that the configuration
+   * was applied successfully. If not, retries the specified number of tries; eventually, setting
+   * the specified alert if the number of tries is exceeded.
+   *
+   * @param pigeon Pigeon 2 to which to apply the configuration
+   * @param config Pigeon 2 configuration to apply
+   * @param alert alert to set if the configuration is not applied successfully
+   * @param numTries number of times to try to apply the configuration
+   * @return true if the configuration was applied successfully, false otherwise
+   */
+  public static boolean applyAndCheckConfiguration(
+      Pigeon2 pigeon, Pigeon2Configuration config, Alert alert, int numTries) {
+    for (int i = 0; i < numTries; i++) {
+      if (checkErrorAndRetry(() -> pigeon.getConfigurator().apply(config), alert)) {
+        // API says we applied config, lets make sure it's right
+        if (readAndVerifyConfiguration(pigeon, config, alert)) {
+          return true;
+        } else {
+          alert.setText(
+              "Failed to verify config for Pigeon 2 ["
+                  + pigeon.getDeviceID()
+                  + "] (attempt "
+                  + (i + 1)
+                  + " of "
+                  + numTries
+                  + ")");
+          alert.set(true);
+        }
+      } else {
+        alert.setText(
+            "Failed to apply config for Pigeon 2 ["
+                + pigeon.getDeviceID()
+                + "] (attempt "
+                + (i + 1)
+                + " of "
+                + numTries
+                + ")");
+        alert.set(true);
+      }
+    }
+    alert.setText("Failed to apply config for Pigeon 2 after " + numTries + " attempts");
+    alert.set(true);
+    return false;
+  }
+
+  /**
+   * Reads the configuration from the specified Pigeon 2 and verifies that it matches the specified
+   * configuration. If the configuration does not match, sets the specified alert.
+   *
+   * @param pigeon Pigeon 2 from which to read the configuration
+   * @param config Pigeon 2 configuration that should have been applied
+   * @param alert alert to set if the configuration does not match
+   * @return true if the configuration was read and matched, false otherwise
+   */
+  public static boolean readAndVerifyConfiguration(
+      Pigeon2 pigeon, Pigeon2Configuration config, Alert alert) {
+    Pigeon2Configuration readConfig = new Pigeon2Configuration();
+    if (!checkErrorAndRetry(() -> pigeon.getConfigurator().refresh(readConfig), alert)) {
+      alert.setText("Failed to read config for Pigeon 2 [" + pigeon.getDeviceID() + "]");
+      alert.set(true);
+      return false;
+    } else if (!Pigeon2ConfigEquality.isEqual(config, readConfig)) {
+      alert.setText(
+          "Configuration verification failed for Pigeon 2 [" + pigeon.getDeviceID() + "]");
+      alert.set(true);
+      return false;
+    } else {
+      return true;
+    }
+  }
+
+  /**
+   * Applies the specified configuration to the specified Pigeon 2 and checks that the configuration
+   * was applied successfully. If not, retries five times; eventually, setting the specified alert
+   * if the number of tries is exceeded.
+   *
+   * @param pigeon Pigeon 2 to which to apply the configuration
+   * @param config Pigeon 2 configuration to apply
+   * @param alert alert to set if the configuration is not applied successfully
+   * @return true if the configuration was applied successfully, false otherwise
+   */
+  public static boolean applyAndCheckConfiguration(
+      Pigeon2 pigeon, Pigeon2Configuration config, Alert alert) {
+    return applyAndCheckConfiguration(pigeon, config, alert, 5);
   }
 
   /**

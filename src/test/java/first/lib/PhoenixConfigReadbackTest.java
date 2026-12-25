@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.CANrangeConfiguration;
+import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.CANrange;
+import com.ctre.phoenix6.hardware.Pigeon2;
 import com.ctre.phoenix6.hardware.TalonFX;
 import java.util.List;
 import java.util.Random;
@@ -20,7 +22,7 @@ import org.wpilib.hardware.hal.HAL;
 import org.wpilib.util.Alert;
 
 /**
- * Applies configurations to Phoenix's simulated TalonFX, CANcoder, and CANrange with
+ * Applies configurations to Phoenix's simulated TalonFX, CANcoder, CANrange, and Pigeon 2 with
  * Phoenix6Util.applyAndCheckConfiguration, which reads each configuration back and compares it with
  * the one applied. Every field that the comparisons check is set to a value that the device has to
  * round, so these tests fail if a comparison's tolerance is tighter than how precisely the device
@@ -35,6 +37,7 @@ class PhoenixConfigReadbackTest {
   private static TalonFX talonFX;
   private static CANcoder canCoder;
   private static CANrange canRange;
+  private static Pigeon2 pigeon;
 
   // WPILib allows each alert to be created only once; so, the tests share one
   private static final Alert configAlert =
@@ -314,6 +317,45 @@ class PhoenixConfigReadbackTest {
               (c, v) -> c.ToFParams.UpdateFrequency = v,
               c -> c.ToFParams.UpdateFrequency));
 
+  private static final List<Field<Pigeon2Configuration>> PIGEON2_FIELDS =
+      List.of(
+          new Field<>(
+              "MountPose.MountPoseYaw",
+              -360,
+              360,
+              (c, v) -> c.MountPose.MountPoseYaw = v,
+              c -> c.MountPose.MountPoseYaw),
+          new Field<>(
+              "MountPose.MountPosePitch",
+              -360,
+              360,
+              (c, v) -> c.MountPose.MountPosePitch = v,
+              c -> c.MountPose.MountPosePitch),
+          new Field<>(
+              "MountPose.MountPoseRoll",
+              -360,
+              360,
+              (c, v) -> c.MountPose.MountPoseRoll = v,
+              c -> c.MountPose.MountPoseRoll),
+          new Field<>(
+              "GyroTrim.GyroScalarX",
+              -180,
+              180,
+              (c, v) -> c.GyroTrim.GyroScalarX = v,
+              c -> c.GyroTrim.GyroScalarX),
+          new Field<>(
+              "GyroTrim.GyroScalarY",
+              -180,
+              180,
+              (c, v) -> c.GyroTrim.GyroScalarY = v,
+              c -> c.GyroTrim.GyroScalarY),
+          new Field<>(
+              "GyroTrim.GyroScalarZ",
+              -180,
+              180,
+              (c, v) -> c.GyroTrim.GyroScalarZ = v,
+              c -> c.GyroTrim.GyroScalarZ));
+
   @BeforeAll
   static void setUp() {
     assertTrue(HAL.initialize());
@@ -321,6 +363,7 @@ class PhoenixConfigReadbackTest {
     talonFX = new TalonFX(1, bus);
     canCoder = new CANcoder(2, bus);
     canRange = new CANrange(3, bus);
+    pigeon = new Pigeon2(4, bus);
   }
 
   /** Returns a configuration with every field set to a random value in its range. */
@@ -386,6 +429,20 @@ class PhoenixConfigReadbackTest {
       CANrangeConfiguration readBack = new CANrangeConfiguration();
       canRange.getConfigurator().refresh(readBack);
       assertTrue(verified, describeDifferences(applied, readBack, CANRANGE_FIELDS));
+    }
+  }
+
+  @Test
+  void everyPigeon2FieldIsReadBackWithinItsTolerance() {
+    Random random = new Random(3061);
+    for (int i = 0; i < CONFIGURATIONS_PER_DEVICE; i++) {
+      Pigeon2Configuration applied =
+          randomConfiguration(Pigeon2Configuration::new, PIGEON2_FIELDS, random);
+      boolean verified = Phoenix6Util.applyAndCheckConfiguration(pigeon, applied, configAlert);
+
+      Pigeon2Configuration readBack = new Pigeon2Configuration();
+      pigeon.getConfigurator().refresh(readBack);
+      assertTrue(verified, describeDifferences(applied, readBack, PIGEON2_FIELDS));
     }
   }
 }
