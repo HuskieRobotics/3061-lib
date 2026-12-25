@@ -177,7 +177,7 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
       new SwerveDrivetrainConstants<Pigeon2Configuration>()
           .withPigeonType(PigeonArrangement.Pigeon2)
           .withPigeonId(RobotConfig.getInstance().getGyroCANID())
-          .withNetwork(RobotConfig.getInstance().getCANBus())
+          .withNetwork(RobotConfig.getInstance().getSwerveCANBus())
           .withPigeonConfigs(RobotConfig.getInstance().getPigeonConfigForSwerveDrivetrain());
 
   private static final SwerveModuleConstantsFactory<

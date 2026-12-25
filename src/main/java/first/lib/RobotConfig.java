@@ -1,6 +1,7 @@
 package first.lib;
 
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.CANBus.CANSpeed;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.pathplanner.lib.config.ModuleConfig;
 import first.lib.swerve_drivetrain.swerve.SwerveConstants;
@@ -12,6 +13,7 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.DifferentialDriveKinematics;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.system.DCMotor;
+import org.wpilib.util.Alert;
 
 @java.lang.SuppressWarnings({"java:S3010", "java:S3400"})
 public abstract class RobotConfig {
@@ -611,9 +613,50 @@ public abstract class RobotConfig {
   }
 
   /**
-   * Returns a reference the CAN bus. Defaults to the rio (non-FD) CAN bus.
+   * Returns the CAN bus of the swerve drivetrain's devices: its drive and steer motors, its steer
+   * encoders, and its Pigeon. Defaults to SystemCore's CAN_S2 port at CAN FD speed, which is the
+   * only SystemCore CAN port that supports CAN FD (refer to getSystemcoreCANFDBus). CAN FD carries
+   * the drivetrain's signals at the odometry frequency (refer to getOdometryUpdateFrequency) and
+   * the drive motors' dynamic current limits, which are ignored on CAN 2.0. Override to use a
+   * CANivore.
    *
-   * @return
+   * @return the CAN bus of the swerve drivetrain's devices
+   */
+  public CANBus getSwerveCANBus() {
+    return getSystemcoreCANFDBus();
+  }
+
+  // SystemCore's CAN_S2 port, which is set to CAN FD speed the first time that it is requested
+  private static CANBus systemcoreCANFDBus = null;
+  private static final Alert systemcoreCANSpeedAlert =
+      new Alert("systemcoreCANSpeed", "", Alert.Level.HIGH);
+
+  /**
+   * Returns SystemCore's CAN_S2 port, set to CAN FD speed. The speed is set the first time this
+   * method is invoked; Phoenix requires that to happen before any device on the bus is constructed.
+   * So, a robot config must get the bus from this method rather than constructing it.
+   *
+   * <p>Every device on the bus must support CTRE's CAN FD; for example, REV's devices don't.
+   *
+   * @return SystemCore's CAN_S2 port at CAN FD speed
+   */
+  protected static synchronized CANBus getSystemcoreCANFDBus() {
+    if (systemcoreCANFDBus == null) {
+      Phoenix6Util.checkError(
+          CANBus.setSystemcoreCANSpeed(CANPort.CAN_S2, CANSpeed.CANFD_CTRE),
+          "failed to set SystemCore's CAN_S2 port to CAN FD; the drivetrain runs at CAN 2.0:",
+          systemcoreCANSpeedAlert);
+      systemcoreCANFDBus = new CANBus(CANPort.CAN_S2);
+    }
+    return systemcoreCANFDBus;
+  }
+
+  /**
+   * Returns a reference the CAN bus of the robot's devices other than the swerve drivetrain's
+   * (refer to getSwerveCANBus). Defaults to the system's default CAN bus, which on SystemCore is
+   * its CAN_S2 port.
+   *
+   * @return the CAN bus of the robot's devices other than the swerve drivetrain's
    */
   public CANBus getCANBus() {
 

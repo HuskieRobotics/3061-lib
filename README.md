@@ -42,7 +42,7 @@ WPILib's VS Code turns off the prompt to install recommended extensions, and eac
 * Logging and replay via [AdvantageKit](https://github.com/Mechanical-Advantage/AdvantageKit/blob/main/README.md). While 3061-lib leverages CTRE's SwerveDrivetrain class, which sits below the AdvantageKit hardware abstraction layer, it has an additional pose estimator that receives updates from the SwerveDrivetrain class while residing above the hardware abstraction layer. This enables replay and tuning of poses. Import the AdvantageScope.json layout file saved at the root of this project in AdvantageScope for a layout that demonstrates visualization of much that is logged.
 * Vision subsystem supporting multiple Photonvision-based cameras to update pose estimation.
 * Move-to-pose command that generates on-the-fly paths using a field model defined by a set of regions and transition points between regions.
-* CAN FD (CANivore) to reduce CAN bus utilization
+* CAN FD to reduce CAN bus utilization: the swerve drivetrain is on SystemCore's CAN_S2 port at CAN FD speed by default (override `RobotConfig.getSwerveCANBus` to use a CANivore)
 * Monitoring and reporting of hardware faults
 * Integrated system tests
 * SysId routines, which can be selected with the SysID Chooser and executed with the specified button combinations (refer to FullOperatorConsoleOI.java).
