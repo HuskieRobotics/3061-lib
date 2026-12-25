@@ -1,5 +1,7 @@
 package first.lib;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ctre.phoenix6.CANBus;
@@ -444,5 +446,18 @@ class PhoenixConfigReadbackTest {
       pigeon.getConfigurator().refresh(readBack);
       assertTrue(verified, describeDifferences(applied, readBack, PIGEON2_FIELDS));
     }
+  }
+
+  @Test
+  void aConfigurationThatCannotBeAppliedRaisesTheAlert() {
+    // the magnet offset must be within [-1, 1] rotations; so, this configuration can't be applied
+    // as is, and every try fails
+    CANcoderConfiguration invalid = new CANcoderConfiguration();
+    invalid.MagnetSensor.MagnetOffset = 5.0;
+    assertFalse(Phoenix6Util.applyAndCheckConfiguration(canCoder, invalid, configAlert));
+    assertTrue(configAlert.get());
+    assertEquals(
+        "Failed to apply config for CANcoder [" + canCoder.getDeviceID() + "] after 5 attempts",
+        configAlert.getText());
   }
 }
