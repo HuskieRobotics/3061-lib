@@ -19,7 +19,7 @@ import org.wpilib.hardware.hal.RobotMode;
  *
  * <p>The routines are only listed in tuning mode. SysId analyzes the signals in the hoot log, and,
  * outside of tuning mode, CAN bus utilization optimization slows the signals that the code doesn't
- * read to 4 Hz (refer to {@link first.lib.Phoenix6Util#optimizeBusUtilization()}).
+ * read to 4 Hz (refer to {@link first.lib.phoenix6.Phoenix6Util#optimizeBusUtilization()}).
  */
 public class SysIdRoutineChooser {
 

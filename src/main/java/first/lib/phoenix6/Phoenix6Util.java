@@ -7,7 +7,7 @@
 //
 // Adapted for 3061-lib
 
-package first.lib;
+package first.lib.phoenix6;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;

@@ -1,6 +1,6 @@
 // Modeled after CANcoderConfigEquality, which follows 254's TalonFXConfigEquality class
 
-package first.lib;
+package first.lib.phoenix6;
 
 import com.ctre.phoenix6.configs.*;
 import org.wpilib.math.util.MathUtil;
