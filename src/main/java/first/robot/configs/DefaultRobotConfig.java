@@ -1,12 +1,16 @@
 package first.robot.configs;
 
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import first.lib.RobotConfig;
 import first.lib.swerve_drivetrain.swerve.SwerveConstants;
+import first.lib.util.FieldConstants;
+import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.math.util.UnitConversions;
 
 /*
  * Refer to the README for how to represent your robot's configuration. For more information on
@@ -45,8 +49,8 @@ public class DefaultRobotConfig extends RobotConfig {
   private static final double WHEELBASE_METERS = 0.52705;
   // the nominal radius of MK5n's 4-inch wheels; FIXME: run the wheel radius characterization
   private static final double WHEEL_RADIUS_METERS = 0.0508;
-  private static final double WHEEL_COEFFICIENT_OF_FRICTION =
-      1.2; // FIXME: update based on wheel coefficient of friction
+  // MK5n's tread; FIXME: update for the robot's wheels
+  private static final double WHEEL_COEFFICIENT_OF_FRICTION = 1.5;
   private static final Translation2d FRONT_RIGHT_CORNER_POSITION = new Translation2d(0.36, -0.36);
   private static final double ROBOT_WIDTH_WITH_BUMPERS_METERS = 0.8382;
   private static final double ROBOT_LENGTH_WITH_BUMPERS_METERS = 0.8382;
@@ -69,9 +73,10 @@ public class DefaultRobotConfig extends RobotConfig {
   private static final double ANGLE_KA = 0.0;
 
   /* Drive Motor PID Values */
-  // The drive gains are Savanna's (MK5n R2 modules with Kraken X60 drive motors, with
-  // torque-current control; from the SysId routines, and a manually tuned kP): the generator only
-  // offers gains for voltage control. kA is mostly the robot's mass, so it scales with MASS_KG.
+  // The drive gains were measured on a 62 kg robot with MK5n R2 modules and Kraken X60 drive
+  // motors, with torque-current control (from the SysId routines, and a manually tuned kP): the
+  // generator only offers gains for voltage control. kA is mostly the robot's mass, so it scales
+  // with MASS_KG.
   private static final double DRIVE_KP = 16.0;
   private static final double DRIVE_KI = 0.0;
   private static final double DRIVE_KD = 0.0;
@@ -79,36 +84,66 @@ public class DefaultRobotConfig extends RobotConfig {
   private static final double DRIVE_KV = 0.060631;
   private static final double DRIVE_KA = 0.51114;
 
-  // FIXME: determine maximum velocities empirically
-  private static final double MAX_VELOCITY_MPS = 3.5;
+  // FIXME: determine maximum velocities empirically; with MK5n R2 modules and Kraken X60 drive
+  // motors, the free speed is 5.12 m/s, and a 62 kg robot measured 4.94 m/s
+  private static final double MAX_VELOCITY_MPS = 4.9;
   private static final double MAX_COAST_VELOCITY_MPS = 0.05;
   private static final double SLOW_MODE_MULTIPLIER = 0.75;
 
-  // FIXME: specify the name of the CANivore CAN FD bus as appropriate (an empty string uses the
-  // default CAN bus)
+  // FIXME: specify the CAN bus of the robot's devices other than the swerve drivetrain's (e.g., a
+  // CANivore's name). An empty string uses the default CAN bus, which on SystemCore is its CAN_S2
+  // port. The swerve drivetrain is on CAN_S2 at CAN FD unless getSwerveCANBus is overridden, and
+  // every device on a CAN FD bus must support CTRE's CAN FD.
   private static final String CAN_BUS_NAME = "";
   private static final CANBus CAN_BUS = new CANBus(CAN_BUS_NAME);
 
-  // FIXME: specify the name of the camera used for detecting AprilTags
-  private static final String CAMERA_NAME = "OV2311";
+  // FIXME: add a CameraConfig for each of the robot's Northstar cameras (refer to
+  // getCameraConfigs), specifying each camera's serial number, which Northstar uses as its device
+  // id, and its location, which names it in alerts and logs (e.g., FL, FR, BL, BR)
+  private static final String FL_CAMERA_SERIAL_NUMBER = "00000000";
+
+  // the settings of a Basler daA1920-160um camera
+  private static final int DAA1920_160UM_EXPOSURE = 3500;
+  private static final double MONO_GAIN = 10;
+  private static final double DAA1920_160UM_DENOISE = 1.0;
 
   // FIXME: update this with the actual transform from the robot to the camera
-  private static final Transform3d ROBOT_TO_CAMERA =
+  private static final Transform3d ROBOT_TO_FL_CAMERA =
       new Transform3d(new Translation3d(0, 0, 0), new Rotation3d(0, 0, 0));
 
-  // FIXME: specify maximum velocity and acceleration and tune PID values for auto paths
-  private static final double AUTO_DRIVE_P_CONTROLLER = 5.0;
+  // FIXME: update this with the pose at which the robot is placed to calibrate the camera's
+  // transform (refer to Vision's "Calibrate Camera Transforms" button); this example places the
+  // robot so that the camera faces tag 13
+  private static final Pose3d FL_CAMERA_CALIBRATION_POSE =
+      FieldConstants.defaultAprilTagType
+          .getLayout()
+          .getTagPose(13)
+          .get()
+          .transformBy(
+              new Transform3d(
+                  UnitConversions.inchesToMeters(51.0),
+                  UnitConversions.inchesToMeters(-2.25),
+                  -UnitConversions.inchesToMeters(21.75),
+                  new Rotation3d(0, 0, UnitConversions.degreesToRadians(-90))));
+
+  // FIXME: specify maximum velocity and acceleration and tune PID values for auto paths; these were
+  // tuned on a robot with MK5n R2 modules
+  private static final double AUTO_DRIVE_P_CONTROLLER = 3.5;
   private static final double AUTO_DRIVE_I_CONTROLLER = 0.0;
   private static final double AUTO_DRIVE_D_CONTROLLER = 0.0;
   private static final double AUTO_TURN_P_CONTROLLER = 5.0;
   private static final double AUTO_TURN_I_CONTROLLER = 0.0;
   private static final double AUTO_TURN_D_CONTROLLER = 0.0;
+  // BLine's correction for how far the robot is from the path; 0 disables it
+  private static final double AUTO_CROSS_TRACK_P_CONTROLLER = 0.8;
+  private static final double AUTO_CROSS_TRACK_I_CONTROLLER = 0.0;
+  private static final double AUTO_CROSS_TRACK_D_CONTROLLER = 0.0;
 
-  // FIXME: tune PID values for drive to pose
+  // FIXME: tune PID values for drive to pose; these were tuned on a robot with MK5n R2 modules
   // Drive to Pose constants
-  private static final double DRIVE_TO_POSE_DRIVE_KP = 2.5;
+  private static final double DRIVE_TO_POSE_DRIVE_KP = 6.0;
   private static final double DRIVE_TO_POSE_DRIVE_KD = 0.0;
-  private static final double DRIVE_TO_POSE_THETA_KP = 18.0;
+  private static final double DRIVE_TO_POSE_THETA_KP = 6.0;
   private static final double DRIVE_TO_POSE_THETA_KI = 10.0;
   private static final double DRIVE_TO_POSE_THETA_KD = 0.0;
   private static final double DRIVE_TO_POSE_DRIVE_TOLERANCE_METERS = 0.06;
@@ -117,13 +152,14 @@ public class DefaultRobotConfig extends RobotConfig {
 
   private static final double SQUARING_SPEED_MPS = 1.0;
 
-  // FIXME: tune PID values for drive facing angle
+  // FIXME: tune PID values for drive facing angle; these were tuned on a robot with MK5n R2
+  // modules
   // Drive Facing Angle constants
-  private static final double DRIVE_FACING_ANGLE_KP = 6.0;
+  private static final double DRIVE_FACING_ANGLE_KP = 5.0;
   private static final double DRIVE_FACING_ANGLE_KD = 0.1;
   private static final double DRIVE_FACING_ANGLE_KI = 0.0;
 
-  // FIXME: specify the number of LEDs
+  // FIXME: specify the number of LEDs in LEDs.ACTUAL_LENGTH
 
   @Override
   public boolean getPhoenix6Licensed() {
@@ -243,6 +279,13 @@ public class DefaultRobotConfig extends RobotConfig {
   }
 
   @Override
+  public Pigeon2Configuration getPigeonConfigForSwerveDrivetrain() {
+    // FIXME: specify how the Pigeon is mounted; for example, for a Pigeon mounted upside down:
+    // new Pigeon2Configuration().withMountPose(new MountPoseConfigs().withMountPoseRoll(-180.0))
+    return new Pigeon2Configuration();
+  }
+
+  @Override
   public double getTrackwidthMeters() {
     return TRACKWIDTH_METERS;
   }
@@ -318,6 +361,21 @@ public class DefaultRobotConfig extends RobotConfig {
   }
 
   @Override
+  public double getAutoCrossTrackKP() {
+    return AUTO_CROSS_TRACK_P_CONTROLLER;
+  }
+
+  @Override
+  public double getAutoCrossTrackKI() {
+    return AUTO_CROSS_TRACK_I_CONTROLLER;
+  }
+
+  @Override
+  public double getAutoCrossTrackKD() {
+    return AUTO_CROSS_TRACK_D_CONTROLLER;
+  }
+
+  @Override
   public double getMassKG() {
     return MASS_KG;
   }
@@ -343,14 +401,25 @@ public class DefaultRobotConfig extends RobotConfig {
   }
 
   @Override
+  public int getBFGCANID() {
+    // FIXME: return the CAN ID of the robot's Battery Fuel Gauge, if it has one (-1 means that it
+    // doesn't); it's on SystemCore's CAN_S0 port unless getBFGCANPort is overridden
+    return -1;
+  }
+
+  @Override
   public CameraConfig[] getCameraConfigs() {
     return new CameraConfig[] {
       CameraConfig.builder()
-          .robotToCameraTransform(ROBOT_TO_CAMERA)
-          .id(CAMERA_NAME)
-          .location("center")
-          .width(1600)
+          .robotToCameraTransform(ROBOT_TO_FL_CAMERA)
+          .poseForRobotToCameraTransformCalibration(FL_CAMERA_CALIBRATION_POSE)
+          .id(FL_CAMERA_SERIAL_NUMBER)
+          .location("FL")
+          .width(1800)
           .height(1200)
+          .exposure(DAA1920_160UM_EXPOSURE)
+          .gain(MONO_GAIN)
+          .denoise(DAA1920_160UM_DENOISE)
           .stdDevFactor(1.0)
           .build(),
     };
@@ -424,12 +493,6 @@ public class DefaultRobotConfig extends RobotConfig {
   @Override
   public double getDriveFacingAngleThetaKD() {
     return DRIVE_FACING_ANGLE_KD;
-  }
-
-  @Override
-  public double getOdometryUpdateFrequency() {
-    // FIXME: return 250 Hz if using the DrivetrainIOCTRE class
-    return 50.0;
   }
 
   @Override
