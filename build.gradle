@@ -1,85 +1,58 @@
 plugins {
     id "java"
-    id "edu.wpi.first.GradleRIO" version "2026.2.1"
+    id "application"
+    id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
     id "com.peterabeles.gversion" version "1.10"
-    id "com.diffplug.spotless" version "6.12.0"
-    id "io.freefair.lombok" version "8.4"
+    id "com.diffplug.spotless" version "8.12.0"
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
-def ROBOT_MAIN_CLASS = "frc.robot.Main"
+def ROBOT_MAIN_CLASS = "first.Main"
 
-// Define my targets (RoboRIO) and artifacts (deployable files)
+// Define my targets (Systemcore) and artifacts (deployable files)
 // This is added by GradleRIO's backing project DeployUtils.
 deploy {
     targets {
-        roborio(getTargetTypeClass('RoboRIO')) {
+        systemcore(getTargetTypeClass('Systemcore')) {
             // Team number is loaded either from the .wpilib/wpilib_preferences.json
             // or from command line. If not found an exception will be thrown.
             // You can use getTeamOrDefault(team) instead of getTeamNumber if you
             // want to store a team number in this file.
-            team = project.frc.getTeamNumber()
-            debug = project.frc.getDebugOrDefault(false)
+            team = project.wpilib.getTeamNumber()
+            // Use the default systemcore host name. This must be called after setting team
+            // as happens on the line above
+            useDefaultSystemcoreHostName()
+            debug = project.wpilib.getDebugOrDefault(false)
 
             artifacts {
                 // First part is artifact name, 2nd is artifact type
                 // getTargetTypeClass is a shortcut to get the class type using a string
 
-                frcJava(getArtifactTypeClass('FRCJavaArtifact')) {
-                    // TO ENTER PROFILE MODE:
-                    // Run: ./gradlew deploy -PprofileMode
-                    // -- do not do this unless you want profiling mode, it can slow the robot down.
-                    project.logger.lifecycle('Checking if profile mode...')
-                    //Enter profile mode with ./gradlew deploy -PprofileMode
-                    if (frc.project.hasProperty("profileMode")) {
-                        project.logger.lifecycle('Debug mode enabled!')
-                        project.logger.lifecycle("Connect JMX client to roborio-" + team + "-frc.local:1099 or " + "10." + (team / 100) + ".2" + ":1099 for RoboRIO profiling with visualvm.")
-                        jvmArgs.add("-Dcom.sun.management.jmxremote=true")
-                        jvmArgs.add("-Dcom.sun.management.jmxremote.port=1099")
-                        jvmArgs.add("-Dcom.sun.management.jmxremote.local.only=false")
-                        jvmArgs.add("-Dcom.sun.management.jmxremote.ssl=false")
-                        jvmArgs.add("-Dcom.sun.management.jmxremote.authenticate=false")
-                        jvmArgs.add("-Djava.rmi.server.hostname=" + "10." + (team / 100) + ".2")
-                    }
-
-
-                    jvmArgs.add("-XX:+UnlockExperimentalVMOptions")
-                    jvmArgs.add("-XX:GCTimeRatio=5")
-                    jvmArgs.add("-XX:+UseSerialGC")
-                    jvmArgs.add("-XX:MaxGCPauseMillis=50")
-
-                    // The options below may improve performance, but should only be enabled on the RIO 2
-                    final MAX_JAVA_HEAP_SIZE_MB = 100;
-                    jvmArgs.add("-Xmx" + MAX_JAVA_HEAP_SIZE_MB + "M")
-                    jvmArgs.add("-Xms" + MAX_JAVA_HEAP_SIZE_MB + "M")
-                    jvmArgs.add("-XX:+AlwaysPreTouch")
+                wpilibJava(getArtifactTypeClass('WPILibJavaArtifact')) {
+                    // Set to true to use debug including JNI, which will drastically impact performance.
+                    debugJni = false
                 }
 
                 // Static files artifact
-                frcStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
+                wpilibStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
                     files = project.fileTree('src/main/deploy')
-                    directory = '/home/lvuser/deploy'
-                    // Change to true to delete files on roboRIO that no
-                    // longer exist in deploy directory on roboRIO
-                    deleteOldFiles = true
+                    directory = '/home/systemcore/deploy'
+                    deleteOldFiles = true // Change to true to delete files on systemcore that no
+                    // longer exist in deploy directory of this project
                 }
             }
         }
     }
 }
 
-def deployArtifact = deploy.targets.roborio.artifacts.frcJava
+def deployArtifact = deploy.targets.systemcore.artifacts.wpilibJava
 
-// Set to true to use debug for all targets including JNI, which will drastically impact
-// performance.
-wpi.java.debugJni = false
-
-// Set this to true to enable desktop support.
-def includeDesktopSupport = true
+// Set to true to use debug for simulation including JNI
+wpi.java.runSimWithDebugJni = false
 
 // Configuration for AdvantageKit
 task(replayWatch, type: JavaExec) {
@@ -94,11 +67,11 @@ dependencies {
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
 
-    roborioDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.roborio)
-    roborioDebug wpi.java.vendor.jniDebug(wpi.platforms.roborio)
+    systemcoreDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.systemcore)
+    systemcoreDebug wpi.java.vendor.jniDebug(wpi.platforms.systemcore)
 
-    roborioRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.roborio)
-    roborioRelease wpi.java.vendor.jniRelease(wpi.platforms.roborio)
+    systemcoreRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.systemcore)
+    systemcoreRelease wpi.java.vendor.jniRelease(wpi.platforms.systemcore)
 
     nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
     nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)
@@ -112,43 +85,108 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
-    annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+    annotationProcessor "org.littletonrobotics.akit:akit-processor:$akitJson.version"
 
-    implementation "gov.nist.math:jama:1.0.3"
+    implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml:2.21.0'
 }
 
 test {
     useJUnitPlatform()
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    // run each test class in a new JVM so that the singletons that one test class sets (e.g.,
+    // RobotConfig and RobotOdometry) don't carry over to the next
+    forkEvery = 1
+    // starting each JVM takes most of the tests' time; so, start them in parallel, on half of the
+    // computer's cores, to keep builds quick
+    maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
 }
 
 // Simulation configuration (e.g. environment variables).
-//
-// The sim GUI is *disabled* by default to support running
-// AdvantageKit log replay from the command line. Set the
-// value to "true" to enable the sim GUI by default (this
-// is the standard WPILib behavior).
-wpi.sim.addGui().defaultEnabled = true
+// -Pheadless runs the simulation without its GUI (e.g., to replay a log); -PsimBenchmark does too
+def headless = project.hasProperty('headless') || project.hasProperty('simBenchmark')
+wpi.sim.addGui().defaultEnabled = !headless
 wpi.sim.addDriverstation()
 
 //Sets the XRP Client Host
 wpi.sim.envVar("HALSIMXRP_HOST", "192.168.42.1")
-wpi.sim.addXRPClient().defaultEnabled = true
+wpi.sim.addXRPClient().defaultEnabled = !headless
 
-// Setting up my Jar File. In this case, adding all libraries into the main jar ('fat jar')
-// in order to make them all available at runtime. Also adding the manifest so WPILib
-// knows where to look for our Robot Class.
-jar {
-    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
-    from sourceSets.main.allSource
-    manifest edu.wpi.first.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+application.mainClass = ROBOT_MAIN_CLASS
+
+deployArtifact.configureApplication(application)
+wpi.java.configureApplication(application)
+wpi.java.configureTestTasks(test)
+
+// Performance measurement options; refer to docs/performance.md.
+//   -PallocationTracing: log how much memory each part of the robot loop allocates
+//   -PjvmDiagnostics: when deploying, also record the JVM's garbage collections and a flight
+//       recording on SystemCore
+//   -PgcType=NAME: when deploying, use a different garbage collector (e.g., G1_LongPause)
+//   -PsimBenchmark[=N]: run the simulation headless, measure N robot loops (3,000 by default) after
+//       a warm-up, print a report, and exit; -PsimGc=NAME uses a different garbage collector
+def GarbageCollectorType = org.wpilib.gradlerio.deploy.systemcore.GarbageCollectorType
+if (project.hasProperty('gcType')) {
+    deployArtifact.gcType = GarbageCollectorType.valueOf(project.gcType)
+}
+if (project.hasProperty('allocationTracing') || project.hasProperty('jvmDiagnostics')) {
+    deployArtifact.jvmArgs.add('-DallocationTracing=true')
+}
+if (project.hasProperty('jvmDiagnostics')) {
+    deployArtifact.jvmArgs.addAll([
+        '-Xlog:gc*:file=/home/systemcore/jvm-gc.log:time,uptime,level,tags:filecount=3,filesize=20m',
+        '-XX:StartFlightRecording=settings=default,maxage=15m,dumponexit=true,filename=/home/systemcore/jvm-recording-%t.jfr'
+    ])
+}
+// Copy the default sim GUI layout, Driver Station and keyboard-joystick settings in sim/ into the
+// project folder the first time the simulation runs. The sim GUI saves its changes to the copies,
+// which git ignores; delete a copy to get the default again.
+tasks.register('installSimGuiDefaults') {
+    doLast {
+        [
+            'simgui.json',
+            'simgui-window.json',
+            'simgui-ds.json'
+        ].each { name ->
+            def target = file(name)
+            if (!target.exists()) {
+                java.nio.file.Files.copy(file("sim/$name").toPath(), target.toPath())
+                println "Copied the default sim/$name into the project folder"
+            }
+        }
+    }
 }
 
-// Configure jar and deploy tasks
-deployArtifact.jarTask = jar
-wpi.java.configureExecutableTasks(jar)
-wpi.java.configureTestTasks(test)
+// VS Code's "Simulate Robot Code" runs simulateExternalJava, and then launches the simulation itself
+tasks.matching {
+    it.name in [
+        'simulateJava',
+        'simulateExternalJava'
+    ]
+}.configureEach {
+    dependsOn 'installSimGuiDefaults'
+}
+
+tasks.named('run', JavaExec) {
+    dependsOn 'installSimGuiDefaults'
+    standardInput = System.in
+    if (project.hasProperty('allocationTracing')) {
+        jvmArgs '-DallocationTracing=true'
+    }
+    if (project.hasProperty('simBenchmark')) {
+        def loops = project.simBenchmark ?: '3000'
+        // by default, use the garbage collector that the robot is deployed with
+        def gc = project.hasProperty('simGc')
+                ? GarbageCollectorType.valueOf(project.simGc) : deployArtifact.gcType
+        jvmArgs "-DbenchmarkLoops=${loops}"
+        jvmArgs gc.gcArguments
+    }
+}
+
+jar {
+    from('src') { into 'backup/src' }
+    from('vendordeps') { into 'backup/vendordeps' }
+    from('build.gradle') { into 'backup' }
+}
 
 // Configure string concat to always inline compile
 tasks.withType(JavaCompile) {
@@ -158,42 +196,43 @@ tasks.withType(JavaCompile) {
 // Create version file
 project.compileJava.dependsOn(createVersionFile)
 gversion {
-    srcDir       = "src/main/java/"
-    classPackage = "frc.robot"
-    className    = "BuildConstants"
-    dateFormat   = "yyyy-MM-dd HH:mm:ss z"
-    timeZone     = "America/Chicago"
-    indent       = "  "
+    srcDir = "src/main/java/"
+    classPackage = "first.robot"
+    className = "BuildConstants"
+    dateFormat = "yyyy-MM-dd HH:mm:ss z"
+    timeZone = "America/Chicago"
+    indent = "  "
 }
 
 // Create commit with working changes on event branches
-task(eventDeploy) {
+tasks.register("eventDeploy") {
     doLast {
-        if (project.gradle.startParameter.taskNames.any({ it.toLowerCase().contains("deploy") })) {
+        if (project.gradle.startParameter.taskNames.any({
+                    it.toLowerCase().contains("deploy")
+                })) {
             def branchPrefix = "event"
-            def branch = 'git branch --show-current'.execute().text.trim()
+            def branch = providers.exec {
+                workingDir(projectDir)
+                commandLine 'git', 'branch', '--show-current'
+                ignoreExitValue = true
+            }.standardOutput.asText.get().trim()
             def commitMessage = "Update at '${new Date().toString()}'"
 
             if (branch.startsWith(branchPrefix)) {
-                exec {
+                providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'add', '-A'
-                }
-                exec {
+                    commandLine 'git', 'add', '-A'
+                }.result.get()
+                providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'commit', '-m', commitMessage
+                    commandLine 'git', 'commit', '-m', commitMessage
                     ignoreExitValue = true
-                }
+                }.result.get()
 
-                println "Committed to branch: '$branch'"
-                println "Commit message: '$commitMessage'"
+                println "Committed to '$branch' with message '$commitMessage'"
             } else {
                 println "Not on an event branch, skipping commit"
             }
-        } else {
-            println "Not running deploy task, skipping commit"
         }
     }
 }
@@ -219,14 +258,14 @@ spotless {
             exclude "**/build/**", "**/build-*/**"
         }
         greclipse()
-        indentWithSpaces(4)
+        leadingTabsToSpaces(4)
         trimTrailingWhitespace()
         endWithNewline()
     }
     json {
         target fileTree(".") {
             include "**/*.json"
-            exclude "**/build/**", "**/build-*/**", ".wpilib/**"
+            exclude "**/build/**", "**/build-*/**", ".wpilib/**", "src/main/deploy/apriltags/**", "src/main/deploy/autos/**", "simgui*.json"
         }
         gson().indentWithSpaces(2)
     }
@@ -236,7 +275,7 @@ spotless {
             exclude "**/build/**", "**/build-*/**"
         }
         trimTrailingWhitespace()
-        indentWithSpaces(2)
+        leadingTabsToSpaces(2)
         endWithNewline()
     }
 }

@@ -1,0 +1,63 @@
+package first.lib.leds;
+
+import com.ctre.phoenix6.configs.CANdleConfiguration;
+import com.ctre.phoenix6.controls.SolidColor;
+import com.ctre.phoenix6.hardware.CANdle;
+import com.ctre.phoenix6.signals.LossOfSignalBehaviorValue;
+import com.ctre.phoenix6.signals.RGBWColor;
+import com.ctre.phoenix6.signals.StatusLedWhenActiveValue;
+import com.ctre.phoenix6.signals.StripTypeValue;
+import com.ctre.phoenix6.signals.VBatOutputModeValue;
+import first.lib.RobotConfig;
+import org.wpilib.util.Color8Bit;
+
+public class LEDsCANdle extends LEDs {
+  private final CANdle candle;
+  private final Color8Bit[] ledBuffer;
+
+  protected LEDsCANdle() {
+
+    candle = new CANdle(22, RobotConfig.getInstance().getCANBus());
+
+    CANdleConfiguration configSettings = new CANdleConfiguration();
+    configSettings.CANdleFeatures.StatusLedWhenActive = StatusLedWhenActiveValue.Enabled;
+    configSettings.CANdleFeatures.VBatOutputMode = VBatOutputModeValue.Modulated;
+    configSettings.LED.LossOfSignalBehavior = LossOfSignalBehaviorValue.DisableLEDs;
+    configSettings.LED.StripType = StripTypeValue.GRB;
+    configSettings.LED.BrightnessScalar = 0.1;
+    candle.getConfigurator().apply(configSettings, 100);
+
+    ledBuffer = new Color8Bit[ACTUAL_LENGTH];
+    for (int i = 0; i < ACTUAL_LENGTH; i++) {
+      ledBuffer[i] = new Color8Bit(0, 0, 0);
+    }
+  }
+
+  @Override
+  protected void updateLEDs() {
+    for (int i = 0; i < ACTUAL_LENGTH; i++) {
+      int count = 1;
+      // compare the colors (rather than the objects) so that a run of LEDs that are the same color
+      // is sent as a single control rather than one for each LED
+      while (i + count < ACTUAL_LENGTH && ledBuffer[i].equals(ledBuffer[i + count])) {
+        count++;
+      }
+      candle.setControl(new SolidColor(i, i + count - 1).withColor(new RGBWColor(ledBuffer[i])));
+      i += (count - 1);
+    }
+  }
+
+  @Override
+  protected void setLEDBuffer(int index, int red, int green, int blue) {
+    Color8Bit color = new Color8Bit(red, green, blue);
+    ledBuffer[index] = color;
+    if (MIRROR_LEDS) {
+      ledBuffer[ACTUAL_LENGTH - index - 1] = color;
+    }
+  }
+
+  @Override
+  public Color8Bit getColor(int index) {
+    return ledBuffer[index];
+  }
+}
