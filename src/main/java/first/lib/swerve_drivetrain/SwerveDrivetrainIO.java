@@ -145,10 +145,10 @@ public interface SwerveDrivetrainIO {
 
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x, y, and
-   * rotational directions. The velocities are specified from the field's frame of reference. In the
-   * field frame of reference, The origin of the field is always the blue origin (i.e., the positive
-   * x-axis points away from the blue alliance wall). Zero degrees is aligned to the positive x axis
-   * and increases in the CCW direction.
+   * rotational directions. The velocities are specified from the field's frame of reference. They
+   * are in WPILib's field coordinate system (from 2027, the origin is the center of the field, and
+   * the positive x axis points toward the blue alliance wall). Zero degrees is aligned to the
+   * positive x axis and increases in the CCW direction.
    *
    * @param xVelocity the desired velocity in the x direction
    * @param yVelocity the desired velocity in the y direction
@@ -164,8 +164,8 @@ public interface SwerveDrivetrainIO {
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x and y
    * directions, while maintaining the specified rotation. The velocities are specified from the
-   * field's frame of reference. In the field frame of reference, The origin of the field is always
-   * the blue origin (i.e., the positive x-axis points away from the blue alliance wall). Zero
+   * field's frame of reference. They are in WPILib's field coordinate system (from 2027, the origin
+   * is the center of the field, and the positive x axis points toward the blue alliance wall). Zero
    * degrees is aligned to the positive x axis and increases in the CCW direction.
    *
    * @param xVelocity the desired velocity in the x direction
@@ -178,9 +178,9 @@ public interface SwerveDrivetrainIO {
 
   /**
    * Sets the swerve modules wheels to point in the specified direction. The direction is specified
-   * from the field's frame of reference. In the field frame of reference, The origin of the field
-   * is always the blue origin (i.e., the positive x-axis points away from the blue alliance wall).
-   * Zero degrees is aligned to the positive x axis and increases in the CCW direction.
+   * from the field's frame of reference. They are in WPILib's field coordinate system (from 2027,
+   * the origin is the center of the field, and the positive x axis points toward the blue alliance
+   * wall). Zero degrees is aligned to the positive x axis and increases in the CCW direction.
    *
    * @param targetDirection the desired direction each swerve module wheel should face
    */
@@ -260,9 +260,10 @@ public interface SwerveDrivetrainIO {
 
   /**
    * Sets the custom odometry of the robot to the specified pose. This method should only be invoked
-   * when the rotation of the robot is known (e.g., at the start of an autonomous path). The origin
-   * of the field to the lower left corner (i.e., the corner of the field to the driver's right).
-   * Zero degrees is away from the driver and increases in the CCW direction.
+   * when the rotation of the robot is known (e.g., at the start of an autonomous path). The pose is
+   * in WPILib's field coordinate system (from 2027, the origin is the center of the field, and the
+   * positive x axis points toward the blue alliance wall). Zero degrees is aligned to the positive
+   * x axis and increases in the CCW direction.
    *
    * @param pose the specified pose to which is set the odometry
    */

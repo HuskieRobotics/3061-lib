@@ -113,8 +113,9 @@ public class FieldZones {
    * Sets where the robot's pose comes from. Until this is set, the robot isn't in any zone and
    * nothing is logged.
    *
-   * @param robotPose supplies the pose of the robot in the field's coordinates (i.e., the origin is
-   *     always the blue origin)
+   * @param robotPose supplies the pose of the robot in WPILib's field coordinate system (from 2027,
+   *     the origin is the center of the field, and the positive x axis points toward the blue
+   *     alliance wall)
    */
   public void setPoseSupplier(Supplier<Pose2d> robotPose) {
     this.robotPose = robotPose;

@@ -3,12 +3,10 @@ package first.robot.commands;
 import static org.wpilib.units.Units.*;
 
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
-import first.robot.Field2d;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
-import org.wpilib.driverstation.Alliance;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Transform2d;
@@ -185,8 +183,10 @@ public class DriveToPose extends Command {
     Translation2d fieldRelativeVelocities =
         velocitiesInTargetFrame.rotateBy(targetPose.getRotation());
 
-    // account for which side of the field the driver station is on
-    int allianceMultiplier = Field2d.getInstance().getAlliance() == Alliance.BLUE ? 1 : -1;
+    // account for which side of the field the driver station is on: drive treats field-relative
+    // velocities as relative to the driver, whose "forward" may be the field's negative x direction
+    // (refer to SwerveDrivetrain.isDriverForwardNegativeX); so, undo the drivetrain's flip
+    int allianceMultiplier = drivetrain.isDriverForwardNegativeX() ? -1 : 1;
 
     drivetrain.drive(
         allianceMultiplier * fieldRelativeVelocities.getX(),

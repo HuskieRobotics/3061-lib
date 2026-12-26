@@ -207,12 +207,17 @@ class VisionTest {
 
   @Test
   void aPoseOffTheFieldIsRejected() {
-    // a little past the wall, within the margin for error, is still on the field
+    // a little past the wall, within the margin for error, is still on the field; the origin is the
+    // center of the field, so the walls are at x = ±fieldLength / 2 and y = ±fieldWidth / 2
     double margin = FIELD_BORDER_MARGIN_METERS;
-    onlyMeasurement(multiTag(FRONT, poseAt(-margin + 0.1, 3.0), 1.0, 2, 3.0));
-    assertRejected(multiTag(FRONT, poseAt(-margin - 0.1, 3.0), 1.0, 2, 3.0));
-    double pastTheSideWall = FieldConstants.fieldWidth + margin + 0.1;
+    double endWall = FieldConstants.fieldLength / 2.0;
+    onlyMeasurement(multiTag(FRONT, poseAt(-endWall - margin + 0.1, 3.0), 1.0, 2, 3.0));
+    assertRejected(multiTag(FRONT, poseAt(-endWall - margin - 0.1, 3.0), 1.0, 2, 3.0));
+    onlyMeasurement(multiTag(FRONT, poseAt(endWall + margin - 0.1, 3.0), 1.0, 2, 3.0));
+    assertRejected(multiTag(FRONT, poseAt(endWall + margin + 0.1, 3.0), 1.0, 2, 3.0));
+    double pastTheSideWall = FieldConstants.fieldWidth / 2.0 + margin + 0.1;
     assertRejected(multiTag(FRONT, poseAt(4.0, pastTheSideWall), 1.0, 2, 3.0));
+    assertRejected(multiTag(FRONT, poseAt(4.0, -pastTheSideWall), 1.0, 2, 3.0));
 
     // a robot can't float above the carpet or sink below it
     assertRejected(multiTag(FRONT, ROBOT_POSE, MAX_Z_ERROR_METERS + 0.1, 1.0, 2, 3.0));

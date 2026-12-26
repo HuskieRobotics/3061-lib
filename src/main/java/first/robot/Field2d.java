@@ -23,8 +23,9 @@ import org.wpilib.math.geometry.Translation2d;
  * path from a starting pose in one region to an ending pose in another region that passes through
  * the transition points defined for those regions.
  *
- * <p>The coordinate system of the field is oriented such that the origin is in the lower left
- * corner when the blue alliance is to the left (i.e., to the blue alliance driver's right).
+ * <p>The field uses WPILib's field coordinate system (from 2027): the origin is the center of the
+ * field, the positive x axis points toward the blue alliance wall, and the positive y axis is 90°
+ * counterclockwise from it.
  */
 public class Field2d {
   private static Field2d instance = null;

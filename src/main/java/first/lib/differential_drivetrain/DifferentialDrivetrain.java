@@ -11,6 +11,7 @@ import com.pathplanner.lib.controllers.PPLTVController;
 import com.pathplanner.lib.util.DriveFeedforwards;
 import first.lib.RobotConfig;
 import first.lib.util.DifferentialRobotOdometry;
+import first.lib.util.FieldFlipping;
 import first.lib.util.LoggedTracer;
 import first.lib.util.RobotOdometry;
 import first.robot.Field2d;
@@ -37,6 +38,8 @@ public class DifferentialDrivetrain extends SubsystemBase {
     this.odometry = new DifferentialRobotOdometry();
     RobotOdometry.setInstance(this.odometry);
 
+    // flip auto paths about the center of the field, which is the origin from 2027
+    FieldFlipping.configurePathLibraries();
     AutoBuilder.configure(
         this::getPose, // Robot pose supplier
         this::resetPose, // Method to reset odometry (will be called if your auto has a starting
@@ -58,9 +61,9 @@ public class DifferentialDrivetrain extends SubsystemBase {
 
   /**
    * Returns the pose of the robot (e.g., x and y position of the robot on the field and the robot's
-   * rotation). The origin of the field is always the blue origin (i.e., the positive x-axis points
-   * away from the blue alliance wall). Zero degrees is aligned to the positive x axis and increases
-   * in the CCW direction.
+   * rotation). The pose is in WPILib's field coordinate system (from 2027, the origin is the center
+   * of the field, and the positive x axis points toward the blue alliance wall). Zero degrees is
+   * aligned to the positive x axis and increases in the CCW direction.
    *
    * @return the pose of the robot
    */
@@ -70,10 +73,10 @@ public class DifferentialDrivetrain extends SubsystemBase {
 
   /**
    * Sets the odometry of the robot to the specified pose. This method should only be invoked when
-   * the rotation of the robot is known (e.g., at the start of an autonomous path). The origin of
-   * the field is always the blue origin (i.e., the positive x-axis points away from the blue
-   * alliance wall). Zero degrees is aligned to the positive x axis and increases in the CCW
-   * direction.
+   * the rotation of the robot is known (e.g., at the start of an autonomous path). The pose is in
+   * WPILib's field coordinate system (from 2027, the origin is the center of the field, and the
+   * positive x axis points toward the blue alliance wall). Zero degrees is aligned to the positive
+   * x axis and increases in the CCW direction.
    *
    * @param pose the specified pose to which is set the odometry
    */

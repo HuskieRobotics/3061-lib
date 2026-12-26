@@ -525,8 +525,9 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
         driveFacingAngleThetaKd.get());
     this.driveFacingAngleRequest.HeadingController.enableContinuousInput(-Math.PI, Math.PI);
 
-    // always define 0° (towards the red alliance) as "forward"; the Drivetrain subsystem handles
-    //  the definition of forward based on the current alliance
+    // always define the field's positive x axis (0°, towards the blue alliance wall from 2027) as
+    // "forward", which CTRE names the red alliance's perspective; the SwerveDrivetrain subsystem
+    // handles the definition of forward based on the current alliance
     this.driveFacingAngleRequest.ForwardPerspective =
         SwerveRequest.ForwardPerspectiveValue.RedAlliance;
     this.driveFieldCentricRequest.ForwardPerspective =

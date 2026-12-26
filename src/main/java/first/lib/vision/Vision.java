@@ -614,16 +614,15 @@ public class Vision extends SubsystemBase {
 
   /**
    * Returns true if the specified pose is on the field (or within FIELD_BORDER_MARGIN_METERS in the
-   * x and y directions and MAX_Z_ERROR_METERS in the z direction).
+   * x and y directions and MAX_Z_ERROR_METERS in the z direction). The origin of the field is its
+   * center (from 2027); so, the field's walls are at x = ±length / 2 and y = ±width / 2.
    *
    * @param pose the pose to check
    * @return true if the specified pose is on the field (or very close to it)
    */
   private boolean poseIsOnField(Pose3d pose) {
-    return pose.getX() > -FIELD_BORDER_MARGIN_METERS
-        && pose.getX() < layout.getFieldLength() + FIELD_BORDER_MARGIN_METERS
-        && pose.getY() > -FIELD_BORDER_MARGIN_METERS
-        && pose.getY() < layout.getFieldWidth() + FIELD_BORDER_MARGIN_METERS
+    return Math.abs(pose.getX()) < layout.getFieldLength() / 2.0 + FIELD_BORDER_MARGIN_METERS
+        && Math.abs(pose.getY()) < layout.getFieldWidth() / 2.0 + FIELD_BORDER_MARGIN_METERS
         && Math.abs(pose.getZ()) < MAX_Z_ERROR_METERS;
   }
 
