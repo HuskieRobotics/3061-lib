@@ -11,18 +11,20 @@ import org.wpilib.command2.button.Trigger;
  * selected at a time, refer to the 2025 Huskie Robotics code base.
  */
 public class OperatorDashboard implements OperatorInterface {
-  // the readAndWrite argument must be true or else the dashboard will not work when tuning mode is
-  // disabled.
-  public final LoggedTunableBoolean enableVision =
+  // The readAndWrite argument must be true or else the dashboard will not work when tuning mode is
+  // disabled. These are static, so that they are created once and shared by every operator
+  // interface: OISelector creates a new one whenever the connected joysticks change, and WPILib
+  // doesn't publish a second tunable with the same name, which would then ignore the dashboard.
+  public static final LoggedTunableBoolean enableVision =
       new LoggedTunableBoolean("operatorDashboard/Enable Vision", true, true);
 
-  public final LoggedTunableBoolean enablePrimaryIRSensors =
+  public static final LoggedTunableBoolean enablePrimaryIRSensors =
       new LoggedTunableBoolean("operatorDashboard/Enable Primary IR Sensors", true, true);
 
-  public final LoggedTunableBoolean autoSnapsEnabled =
+  public static final LoggedTunableBoolean autoSnapsEnabled =
       new LoggedTunableBoolean("operatorDashboard/Auto Snaps Enabled", true, true);
 
-  public final LoggedTunableBoolean simulateCollisionButton =
+  public static final LoggedTunableBoolean simulateCollisionButton =
       new LoggedTunableBoolean("operatorDashboard/Simulate Collision", false, true);
 
   public OperatorDashboard() {}

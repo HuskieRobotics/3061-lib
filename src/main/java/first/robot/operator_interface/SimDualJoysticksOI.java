@@ -11,22 +11,32 @@ import org.wpilib.command2.button.Trigger;
 public class SimDualJoysticksOI extends OperatorDashboard {
   private final CommandJoystick translateJoystick;
   private final CommandJoystick rotateJoystick;
-  private final Trigger[] translateJoystickButtons;
-  private final Trigger[] rotateJoystickButtons;
 
   public SimDualJoysticksOI(int translatePort, int rotatePort) {
     translateJoystick = new CommandJoystick(translatePort);
     rotateJoystick = new CommandJoystick(rotatePort);
+  }
 
-    // buttons use 1-based indexing such that the index matches the button number; leave index 0 set
-    // to null
-    this.translateJoystickButtons = new Trigger[13];
-    this.rotateJoystickButtons = new Trigger[13];
+  /**
+   * Returns the trigger for the specified button of the translation joystick.
+   *
+   * @param number the button's number on the joystick, which starts at 1
+   * @return the trigger for the button
+   */
+  private Trigger translateButton(int number) {
+    // from 2027, WPILib numbers a joystick's buttons from 0
+    return translateJoystick.getHID().button(number - 1);
+  }
 
-    for (int i = 1; i < translateJoystickButtons.length; i++) {
-      translateJoystickButtons[i] = translateJoystick.getHID().button(i);
-      rotateJoystickButtons[i] = rotateJoystick.getHID().button(i);
-    }
+  /**
+   * Returns the trigger for the specified button of the rotation joystick.
+   *
+   * @param number the button's number on the joystick, which starts at 1
+   * @return the trigger for the button
+   */
+  private Trigger rotateButton(int number) {
+    // from 2027, WPILib numbers a joystick's buttons from 0
+    return rotateJoystick.getHID().button(number - 1);
   }
 
   // translation joystick
@@ -43,22 +53,22 @@ public class SimDualJoysticksOI extends OperatorDashboard {
 
   @Override
   public Trigger getDriveToPoseButton() {
-    return translateJoystickButtons[1];
+    return translateButton(1);
   }
 
   @Override
   public Trigger getFieldRelativeButton() {
-    return translateJoystickButtons[2];
+    return translateButton(2);
   }
 
   @Override
   public Trigger getResetPoseToVisionButton() {
-    return translateJoystickButtons[3];
+    return translateButton(3);
   }
 
   @Override
   public Trigger getLimitAccelerationAndVelocityButton() {
-    return translateJoystickButtons[4];
+    return translateButton(4);
   }
 
   // rotation joystick
@@ -70,21 +80,21 @@ public class SimDualJoysticksOI extends OperatorDashboard {
 
   @Override
   public Trigger getMoveArmMiddlePositionTrigger() {
-    return rotateJoystickButtons[1];
+    return rotateButton(1);
   }
 
   @Override
   public Trigger getMoveArmHighPositionTrigger() {
-    return rotateJoystickButtons[2];
+    return rotateButton(2);
   }
 
   @Override
   public Trigger getClearAllFaults() {
-    return rotateJoystickButtons[2].and(rotateJoystickButtons[3]);
+    return rotateButton(2).and(rotateButton(3));
   }
 
   @Override
   public Trigger getInterruptAll() {
-    return rotateJoystickButtons[4];
+    return rotateButton(4);
   }
 }

@@ -37,7 +37,10 @@ public class TeleopSwerve extends Command {
   private final double maxVelocityMPS = RobotConfig.getInstance().getRobotMaxVelocityMPS();
   private final double maxAngularVelocityRPS =
       RobotConfig.getInstance().getRobotMaxAngularVelocityRPS();
-  private final LoggedTunableNumber joystickPower =
+  // static, so that it is created once: a TeleopSwerve is created each time the button bindings are
+  // configured (e.g., when the connected joysticks change), and WPILib doesn't publish a second
+  // tunable with the same name, which would then ignore the dashboard
+  private static final LoggedTunableNumber joystickPower =
       new LoggedTunableNumber("TeleopSwerve/joystickPower", 2.0);
 
   /**
