@@ -5,12 +5,10 @@
 package first.robot;
 
 import bline.commands.FollowPathV2;
-import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.SignalLogger;
 import com.ctre.phoenix6.StatusCode;
 import com.pathplanner.lib.util.PathPlannerLogging;
 import first.lib.Phoenix6Util;
-import first.lib.RobotConfig;
 import first.lib.leds.LEDs;
 import first.lib.util.LoggedTracer;
 import first.lib.util.LoopBenchmark;
@@ -51,8 +49,6 @@ import org.wpilib.util.Alert;
 public class Robot extends LoggedRobot {
   private static final double LOW_BATTERY_VOLTAGE = 10.0;
   private static final double LOW_BATTERY_DISABLED_TIME = 1.5;
-  private static final double CAN_ERROR_TIME_THRESHOLD = 0.5; // Seconds to disable alert
-  private static final double CANIVORE_ERROR_TIME_THRESHOLD = 0.5;
 
   // A loop overrun is warned of on the console only when the loop takes this long (ten loops),
   // rather than AdvantageKit's default of four; LoggedTracer and AdvantageKit's
@@ -69,12 +65,9 @@ public class Robot extends LoggedRobot {
   private Command autonomousCommand;
   private double autoStart;
   private boolean autoMessagePrinted;
-  private CANBus canivoreBus;
   private long teleopOpModeId;
 
   private final Timer disabledTimer = new Timer();
-  private final Timer canInitialErrorTimer = new Timer();
-  private final Timer canivoreErrorTimer = new Timer();
 
   private final Alert signalLogErrorAlert =
       new Alert(
@@ -82,11 +75,6 @@ public class Robot extends LoggedRobot {
           "SignalLogger error detected: setting its path or starting it failed.",
           Alert.Level.HIGH);
 
-  private final Alert canivoreErrorAlert =
-      new Alert(
-          "CANivoreError",
-          "CANivore error detected, robot may not be controllable.",
-          Alert.Level.HIGH);
   private final Alert logReceiverQueueAlert =
       new Alert(
           "logReceiverQueueError",
@@ -218,8 +206,6 @@ public class Robot extends LoggedRobot {
         p -> Logger.recordOutput(p.getFirst(), p.getSecond()));
 
     // Start timers
-    canInitialErrorTimer.restart();
-    canivoreErrorTimer.restart();
     disabledTimer.restart();
 
     // Start CTRE's signal logger, which must start after the AdvantageKit logger. In simulation, it
@@ -248,9 +234,6 @@ public class Robot extends LoggedRobot {
     // is selected. Then, show all the opmodes on the Driver Station.
     teleopOpModeId = RobotState.addOpMode(RobotMode.TELEOPERATED, "Teleop");
     RobotState.publishOpModes();
-
-    // create the CANivore bus object
-    this.canivoreBus = RobotConfig.getInstance().getCANBus();
 
     // Due to the nature of how Java works, the first run of a path following command could have a
     // significantly higher delay compared with subsequent runs, as all the classes involved will
@@ -284,23 +267,6 @@ public class Robot extends LoggedRobot {
     LoggedTracer.endPart("Commands");
 
     logReceiverQueueAlert.set(Logger.getReceiverQueueFault());
-
-    // Log CANivore status
-    if (Constants.getMode() == Mode.REAL) {
-      var canivoreStatus = this.canivoreBus.getStatus();
-      Logger.recordOutput("CANivoreStatus/Status", canivoreStatus.Status.getName());
-      Logger.recordOutput("CANivoreStatus/Utilization", canivoreStatus.BusUtilization);
-      Logger.recordOutput("CANivoreStatus/OffCount", canivoreStatus.BusOffCount);
-      Logger.recordOutput("CANivoreStatus/TxFullCount", canivoreStatus.TxFullCount);
-      Logger.recordOutput("CANivoreStatus/ReceiveErrorCount", canivoreStatus.REC);
-      Logger.recordOutput("CANivoreStatus/TransmitErrorCount", canivoreStatus.TEC);
-      if (!canivoreStatus.Status.isOK() || canivoreStatus.REC > 0 || canivoreStatus.TEC > 0) {
-        canivoreErrorTimer.restart();
-      }
-      canivoreErrorAlert.set(
-          !canivoreErrorTimer.hasElapsed(CANIVORE_ERROR_TIME_THRESHOLD)
-              && canInitialErrorTimer.hasElapsed(CAN_ERROR_TIME_THRESHOLD));
-    }
 
     // Update low battery alert
     if (RobotBase.isEnabled()) {
