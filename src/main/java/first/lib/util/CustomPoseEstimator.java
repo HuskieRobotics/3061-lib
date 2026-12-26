@@ -9,9 +9,10 @@ import org.wpilib.math.numbers.N3;
 
 public interface CustomPoseEstimator {
   /**
-   * Returns the pose as determined by the custom pose estimator of the robot. The origin of the
-   * field to the lower left corner (i.e., the corner of the field to the driver's right). Zero
-   * degrees is away from the driver and increases in the CCW direction.
+   * Returns the pose as determined by the custom pose estimator of the robot, in WPILib's field
+   * coordinate system (from 2027, the origin is the center of the field, and the positive x axis
+   * points toward the blue alliance wall). Zero degrees is aligned to the positive x axis and
+   * increases in the CCW direction.
    *
    * @return the pose as determined by the custom pose estimator of the robot
    */
@@ -32,8 +33,9 @@ public interface CustomPoseEstimator {
   /**
    * Sets the custom pose estimator of the robot to the specified pose. This method should only be
    * invoked when the rotation of the robot is known (e.g., at the start of an autonomous path). The
-   * origin of the field to the lower left corner (i.e., the corner of the field to the driver's
-   * right). Zero degrees is away from the driver and increases in the CCW direction.
+   * pose is in WPILib's field coordinate system (from 2027, the origin is the center of the field,
+   * and the positive x axis points toward the blue alliance wall). Zero degrees is aligned to the
+   * positive x axis and increases in the CCW direction.
    *
    * @param pose the specified pose to which is set the odometry
    */

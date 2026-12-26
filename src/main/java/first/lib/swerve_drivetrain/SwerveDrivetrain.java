@@ -20,6 +20,7 @@ import first.lib.subsystem.FaultReporter;
 import first.lib.swerve_drivetrain.SwerveDrivetrainConstants.SysIDCharacterizationMode;
 import first.lib.util.CustomPoseEstimator;
 import first.lib.util.FieldConstants;
+import first.lib.util.FieldFlipping;
 import first.lib.util.LoggedTracer;
 import first.lib.util.LoggedTunableNumber;
 import first.lib.util.MathUtils;
@@ -353,6 +354,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     this.autoThetaController.enableContinuousInput(-Math.PI, Math.PI);
 
+    // flip auto paths about the center of the field, which is the origin from 2027
+    FieldFlipping.configurePathLibraries();
     AutoBuilder.configure(
         this::getPose, // Robot pose supplier
         this::resetPose, // Method to reset odometry (will be called if your auto has a starting
@@ -468,15 +471,18 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Zeroes the gyroscope. This sets the current rotation of the robot to zero degrees. This method
-   * is intended to be invoked only when the alignment between the robot's rotation and the gyro is
+   * Zeroes the gyroscope. This sets the current rotation of the robot to the direction that is away
+   * from the driver: 0° for a red alliance driver and 180° for a blue alliance driver, since the
+   * positive x axis of the field points toward the blue alliance wall (from 2027). This method is
+   * intended to be invoked only when the alignment between the robot's rotation and the gyro is
    * sufficiently different to make field-relative driving difficult. The robot needs to be
    * positioned facing away from the driver, ideally aligned to a field wall before this method is
    * invoked.
    */
   public void zeroGyroscope() {
     Pose2d pose = this.getPose();
-    Pose2d zeroedPose = new Pose2d(pose.getX(), pose.getY(), new Rotation2d());
+    Rotation2d awayFromDriver = isDriverForwardNegativeX() ? Rotation2d.PI : Rotation2d.ZERO;
+    Pose2d zeroedPose = new Pose2d(pose.getX(), pose.getY(), awayFromDriver);
 
     // the pose estimator's baseline is the integrated module positions; refer to resetPose
     this.odometry.resetPose(
@@ -491,8 +497,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Returns the rotation of the robot. Zero degrees is facing away from the driver station; CCW is
-   * positive.
+   * Returns the rotation of the robot. Zero degrees is facing the blue alliance wall (from 2027,
+   * the positive x axis of the field points toward it); CCW is positive.
    *
    * @return the rotation of the robot
    */
@@ -521,8 +527,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   /**
    * Sets the rotation of the robot to the specified value. This method should only be invoked when
    * the rotation of the robot is known (e.g., at the start of an autonomous path). Usually, the
-   * resetPose method is used instead. Zero degrees is facing away from the driver station; CCW is
-   * positive.
+   * resetPose method is used instead. Zero degrees is facing the blue alliance wall (from 2027, the
+   * positive x axis of the field points toward it); CCW is positive.
    *
    * @param expectedYaw the rotation of the robot (in degrees)
    */
@@ -535,9 +541,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
   /**
    * Returns the pose of the robot (e.g., x and y position of the robot on the field and the robot's
-   * rotation). The origin of the field is always the blue origin (i.e., the positive x-axis points
-   * away from the blue alliance wall). Zero degrees is aligned to the positive x axis and increases
-   * in the CCW direction.
+   * rotation) in WPILib's field coordinate system (from 2027): the origin is the center of the
+   * field, and the positive x axis points toward the blue alliance wall. Zero degrees is aligned to
+   * the positive x axis and increases in the CCW direction.
    *
    * @return the pose of the robot
    */
@@ -559,10 +565,10 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
   /**
    * Sets the odometry of the robot to the specified pose. This method should only be invoked when
-   * the rotation of the robot is known (e.g., at the start of an autonomous path). The origin of
-   * the field is always the blue origin (i.e., the positive x-axis points away from the blue
-   * alliance wall). Zero degrees is aligned to the positive x axis and increases in the CCW
-   * direction.
+   * the rotation of the robot is known (e.g., at the start of an autonomous path). The pose is in
+   * WPILib's field coordinate system (from 2027): the origin is the center of the field, and the
+   * positive x axis points toward the blue alliance wall. Zero degrees is aligned to the positive x
+   * axis and increases in the CCW direction.
    *
    * @param pose the specified pose to which is set the odometry
    */
@@ -599,10 +605,12 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * rotational directions. The velocities may be specified from either the robot's frame of
    * reference or the field's frame of reference. In the robot's frame of reference, the positive x
    * direction is forward; the positive y direction, left; position rotation, CCW. In the field
-   * frame of reference, the positive x direction is away from the blue alliance wall and the
-   * positive y direction is to a blue alliance driver's left. This method accounts for the fact
-   * that the origin of the field is always the corner to the right of the blue alliance driver
-   * station. A positive rotational velocity always rotates the robot in the CCW direction.
+   * frame of reference, the velocities are relative to the driver: the positive x direction is away
+   * from the driver's alliance wall and the positive y direction is to the driver's left. This
+   * method accounts for the fact that, in WPILib's field coordinate system (from 2027), the
+   * positive x axis points toward the blue alliance wall; so, a blue alliance driver's "forward" is
+   * the negative x direction. A positive rotational velocity always rotates the robot in the CCW
+   * direction.
    *
    * <p>If the translation or rotation slow mode features are enabled, the corresponding velocities
    * will be scaled to enable finer control.
@@ -681,11 +689,11 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     }
 
     if (isFieldRelative) {
-      // the origin of the field is always the corner to the right of the blue alliance driver
-      // station. As a result, "forward" from a field-relative perspective when on the red
-      // alliance, is in the negative x direction. Similarly, "left" from a field-relative
-      // perspective when on the red alliance is in the negative y direction.
-      if (Field2d.getInstance().getAlliance() != Alliance.BLUE) {
+      // the positive x axis of the field points toward the blue alliance wall (from 2027). As a
+      // result, "forward" from a field-relative perspective when on the blue alliance, is in the
+      // negative x direction. Similarly, "left" from a field-relative perspective when on the blue
+      // alliance is in the negative y direction.
+      if (isDriverForwardNegativeX()) {
         xVelocityMPS = xVelocityMPS * -1;
         yVelocityMPS = yVelocityMPS * -1;
       }
@@ -700,10 +708,12 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x and y
    * directions, while keeping the robot aligned to the specified target rotation. The velocities
-   * must be specified from the field's frame of reference as field relative mode is assumed. In the
-   * field frame of reference, the origin of the field is always the blue origin (i.e., the positive
-   * x-axis points away from the blue alliance wall). Zero degrees is aligned to the positive x axis
-   * and increases in the CCW direction.
+   * must be specified from the field's frame of reference as field relative mode is assumed. As for
+   * drive, the velocities are relative to the driver: the positive x direction is away from the
+   * driver's alliance wall and the positive y direction is to the driver's left. The target
+   * direction is in WPILib's field coordinate system (from 2027): the positive x axis points toward
+   * the blue alliance wall. Zero degrees is aligned to the positive x axis and increases in the CCW
+   * direction.
    *
    * <p>If the translation slow mode feature is enabled, the corresponding velocities will be scaled
    * to enable finer control.
@@ -738,7 +748,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
       }
     }
 
-    if (Field2d.getInstance().getAlliance() != Alliance.BLUE) {
+    // a blue alliance driver's "forward" is the negative x direction; refer to drive
+    if (isDriverForwardNegativeX()) {
       xVelocityMPS = xVelocityMPS * -1;
       yVelocityMPS = yVelocityMPS * -1;
     }
@@ -1281,6 +1292,18 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    */
   public boolean shouldFlipAutoPath() {
     return Field2d.getInstance().getAlliance() == Alliance.RED;
+  }
+
+  /**
+   * Returns true if the driver's "forward" (away from their alliance wall) is the field's negative
+   * x direction, which is the case for a blue alliance driver: from 2027, the positive x axis of
+   * the field points toward the blue alliance wall. Velocities and directions relative to the
+   * driver are then turned 180° to be relative to the field (refer to drive).
+   *
+   * @return true if the driver's "forward" is the field's negative x direction
+   */
+  public boolean isDriverForwardNegativeX() {
+    return Field2d.getInstance().getAlliance() == Alliance.BLUE;
   }
 
   /**

@@ -330,14 +330,16 @@ public class RobotContainer {
     // to FieldZones). Add the zones that divide the field without overlapping first. For example:
     //
     // FieldZones zones = FieldZones.getInstance();
+    // // the origin of the field is its center (from 2027), and the positive x axis points toward
+    // // the blue alliance wall (at x = 8.27 m on 2026's field)
     // // a zone that belongs to an alliance: always the robot's own alliance zone
-    // zones.addZone("AllianceZone", rectangle(-1.0, -1.0, 4.0, 9.0));
+    // zones.addZone("AllianceZone", rectangle(4.3, -5.0, 9.3, 5.0));
     // // a zone at both ends of the field: every region given is at the blue alliance's end, and
     // // each one is also flipped to the red alliance's end. So, this one Trench zone covers four
     // // trenches: the two given, on either side of the field at the blue alliance's end, and their
     // // flipped copies at the red alliance's end.
     // zones.addZoneAtBothEnds(
-    //     "Trench", rectangle(3.0, 6.8, 6.0, 8.1), rectangle(3.0, -0.1, 6.0, 1.2));
+    //     "Trench", rectangle(2.3, -4.1, 5.3, -2.8), rectangle(2.3, 2.8, 5.3, 4.1));
     //
     // where rectangle(minX, minY, maxX, maxY) creates a Region2d from the rectangle's corners.
     // Then, for example, a subsystem can check FieldZones.getInstance().isInZone("Trench").
