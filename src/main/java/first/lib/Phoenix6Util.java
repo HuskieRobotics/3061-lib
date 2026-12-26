@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiPredicate;
@@ -408,6 +409,20 @@ public class Phoenix6Util {
         ParentDevice.optimizeBusUtilizationForAll(devices.toArray(new ParentDevice[0])),
         "failed to optimize CAN bus utilization:",
         new Alert("optimizeBusUtilization", "", Alert.Level.HIGH));
+  }
+
+  /**
+   * Returns whether the specified CAN bus is a CANivore. Systemcore's own CAN buses are named
+   * "can_s0" to "can_s4" (the default bus, "", is "can_s2"), Motioncore's "can_d0" to "can_d19",
+   * and SocketCAN interfaces (on Linux, other than Systemcore) are named like "can0"; any other
+   * name is a CANivore's name or serial number, or "*" for any CANivore.
+   *
+   * @param canBus the CAN bus
+   * @return whether the CAN bus is a CANivore
+   */
+  public static boolean isCANivore(CANBus canBus) {
+    String name = canBus.getName().toLowerCase(Locale.ROOT);
+    return !name.isEmpty() && !name.matches("can(_[sd])?\\d+");
   }
 
   private static String getBusName(CANBus canBus) {
