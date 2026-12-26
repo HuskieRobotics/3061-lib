@@ -206,7 +206,8 @@
             "type": "Toggle Switch",
             "properties": {
               "topic": "/northstar_FL/calibration/active",
-              "period": 0.06
+              "period": 0.06,
+              "data_type": "boolean"
             }
           },
           {
@@ -218,7 +219,8 @@
             "type": "Toggle Switch",
             "properties": {
               "topic": "/northstar_FR/calibration/active",
-              "period": 0.06
+              "period": 0.06,
+              "data_type": "boolean"
             }
           }
         ]
