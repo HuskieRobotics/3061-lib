@@ -15,6 +15,7 @@ import org.wpilib.math.geometry.Quaternion;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation3d;
+import org.wpilib.util.Alert;
 
 /**
  * Determines each camera's robot-to-camera transform empirically by averaging many observations
@@ -41,11 +42,20 @@ import org.wpilib.math.geometry.Translation3d;
  * samples, and the change from the camera's configured transform are logged and printed to the
  * console. The printed transform can be pasted into the robot's config.
  *
+ * <p>A camera whose config has no calibration pose isn't calibrated; when collection starts, an
+ * alert names each such camera.
+ *
  * <p>Averaging removes noise, not bias. Errors in placing the robot at the calibration pose, in the
  * AprilTag layout, or in the camera's intrinsic calibration are not removed. To reduce the effect
  * of placement errors, calibrate at a few different known poses and average the results.
  */
 public class CameraTransformCalibrator {
+
+  // names the cameras that aren't calibrated because their configs have no calibration pose;
+  // static,
+  // since an alert's id must be unique
+  private static final Alert noCalibrationPoseAlert =
+      new Alert("cameraCalibrationNoPose", "", Alert.Level.MEDIUM);
 
   private final List<List<Transform3d>> samples;
   private final int[] ambiguousCounts;
@@ -72,6 +82,34 @@ public class CameraTransformCalibrator {
     Arrays.fill(ambiguousCounts, 0);
     collecting = true;
     System.out.println("Calibrating camera transforms; keep the robot stationary...");
+
+    List<String> skipped = new ArrayList<>();
+    for (int cameraIndex = 0; cameraIndex < samples.size(); cameraIndex++) {
+      if (calibrationPose(cameraIndex) == null) {
+        skipped.add(RobotConfig.getInstance().getCameraConfigs()[cameraIndex].location());
+      }
+    }
+    if (!skipped.isEmpty()) {
+      String text =
+          "Not calibrating the transform of camera(s) "
+              + String.join(", ", skipped)
+              + ": no poseForRobotToCameraTransformCalibration in the robot's config";
+      noCalibrationPoseAlert.setText(text);
+      System.out.println(text);
+    }
+    noCalibrationPoseAlert.set(!skipped.isEmpty());
+  }
+
+  /**
+   * Returns the robot's known pose for calibrating the specified camera's transform.
+   *
+   * @param cameraIndex the index of the camera
+   * @return the pose, or null if the camera's config doesn't specify one
+   */
+  private static Pose3d calibrationPose(int cameraIndex) {
+    return RobotConfig.getInstance()
+        .getCameraConfigs()[cameraIndex]
+        .poseForRobotToCameraTransformCalibration();
   }
 
   /** Stops collecting without reporting. */
@@ -89,13 +127,15 @@ public class CameraTransformCalibrator {
   }
 
   /**
-   * Adds a sample from the specified observation if samples are being collected.
+   * Adds a sample from the specified observation if samples are being collected. An observation
+   * from a camera without a calibration pose is ignored.
    *
    * @param cameraIndex the index of the camera
    * @param observation the camera's pose observation
    */
   public void addObservation(int cameraIndex, PoseObservation observation) {
-    if (!collecting) {
+    Pose3d robotPose = calibrationPose(cameraIndex);
+    if (!collecting || robotPose == null) {
       return;
     }
     if (observation.type() == PoseObservationType.SINGLE_TAG
@@ -103,10 +143,6 @@ public class CameraTransformCalibrator {
       ambiguousCounts[cameraIndex]++;
       return;
     }
-    Pose3d robotPose =
-        RobotConfig.getInstance()
-            .getCameraConfigs()[cameraIndex]
-            .poseForRobotToCameraTransformCalibration();
     samples.get(cameraIndex).add(observation.cameraPose().minus(robotPose));
   }
 
@@ -114,7 +150,7 @@ public class CameraTransformCalibrator {
    * Stops collecting, and logs and prints the calibrated transform for each camera.
    *
    * @return each camera's result, in the order of the robot's camera configs; empty for a camera
-   *     with no usable observations
+   *     with no usable observations, or without a calibration pose
    */
   public List<Optional<Result>> finish() {
     collecting = false;
@@ -133,6 +169,12 @@ public class CameraTransformCalibrator {
     String logPrefix = VisionConstants.SUBSYSTEM_NAME + "/" + location + "/Calibration/";
     List<Transform3d> cameraSamples = samples.get(cameraIndex);
 
+    if (calibrationPose(cameraIndex) == null) {
+      System.out.printf(
+          "Camera %s: not calibrated, since its config has no calibration pose%n", location);
+      Logger.recordOutput(logPrefix + "SampleCount", 0);
+      return Optional.empty();
+    }
     if (cameraSamples.isEmpty()) {
       System.out.printf(
           "Camera %s: no usable observations (%d ambiguous single-tag observations discarded)%n",

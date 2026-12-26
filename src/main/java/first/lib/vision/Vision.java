@@ -678,6 +678,10 @@ public class Vision extends SubsystemBase {
     Pose3d cameraPose = observation.cameraPose();
     Pose3d calibrationPose =
         this.cameraConfigs[cameraIndex].poseForRobotToCameraTransformCalibration();
+    if (calibrationPose == null) {
+      // the camera isn't calibrated (refer to CameraTransformCalibrator)
+      return;
+    }
     Transform3d robotToCameraTransform = cameraPose.minus(calibrationPose);
 
     Logger.recordOutput(
