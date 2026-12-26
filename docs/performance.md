@@ -28,7 +28,7 @@ It's off by default because it logs about a dozen more values every loop.
 
 ## The simulation benchmark
 
-`./gradlew run -PsimBenchmark` runs the simulation without its GUI. Like every simulation, it starts the robot at the Start Point (3, 3, 0°), and it enables teleop, with nobody at the controls, so that it measures the code that runs while the robot is enabled, as the test plan below does on SystemCore. It waits 45 s, so that the JIT compiler has compiled the code that the loop runs, and then measures 3,000 loops (60 s), prints a report, and exits. It takes about 2 minutes.
+`./gradlew run -PsimBenchmark` runs the simulation without its GUI. Like every simulation, it starts the robot at the Start Point (5.27, 1.03, 180°), and it enables teleop, with nobody at the controls, so that it measures the code that runs while the robot is enabled, as the test plan below does on SystemCore. It waits 45 s, so that the JIT compiler has compiled the code that the loop runs, and then measures 3,000 loops (60 s), prints a report, and exits. It takes about 2 minutes.
 
 - `-PsimBenchmark=N` measures N loops.
 - `-PsimGc=NAME` uses a different garbage collector: one of GradleRIO's, `G1`, `G1_LongPause`, `G1_Base`, `ZGC`, `Serial`, `Parallel`, `Serial_PauseGoal`, or `Parallel_PauseGoal`. By default, the benchmark uses the collector that the robot is deployed with, ZGC.
