@@ -20,11 +20,9 @@ public interface CustomPoseEstimator {
   /**
    * Return the custom pose at a given timestamp, if the buffer is not empty.
    *
-   * @param timestampSeconds The pose's timestamp. Note that you must use a timestamp with an epoch
-   *     since system startup (i.e., the epoch of this timestamp is the same epoch as {@link
-   *     Utils#getCurrentTimeSeconds}). This means that you should use {@link
-   *     Utils#getCurrentTimeSeconds} as your time source in this case. An FPGA timestamp can be
-   *     converted to the correct timebase using {@link Utils#fpgaToCurrentTime}.
+   * @param timestampSeconds The pose's timestamp, in the timebase of AdvantageKit's timestamps
+   *     (WPILib's monotonic clock), which from 2027 is also the timebase of {@link
+   *     Utils#getCurrentTimeSeconds}.
    * @return The pose at the given timestamp (or Optional.empty() if the buffer is empty).
    */
   Optional<Pose2d> samplePoseAt(double timestamp);
@@ -44,11 +42,9 @@ public interface CustomPoseEstimator {
    * the odometry pose estimate while still accounting for measurement noise.
    *
    * @param visionRobotPoseMeters The pose of the robot as measured by the vision camera.
-   * @param timestampSeconds The timestamp of the vision measurement in seconds. Note that you must
-   *     use a timestamp with an epoch since system startup (i.e., the epoch of this timestamp is
-   *     the same epoch as {@link Utils#getCurrentTimeSeconds}). This means that you should use
-   *     {@link Utils#getCurrentTimeSeconds} as your time source or sync the epochs. An FPGA
-   *     timestamp can be converted to the correct timebase using {@link Utils#fpgaToCurrentTime}.
+   * @param timestampSeconds The timestamp of the vision measurement in seconds, in the timebase of
+   *     AdvantageKit's timestamps (WPILib's monotonic clock), which from 2027 is also the timebase
+   *     of {@link Utils#getCurrentTimeSeconds}.
    * @param visionMeasurementStdDevs Standard deviations of the vision pose measurement (x position
    *     in meters, y position in meters, and heading in radians). Increase these numbers to trust
    *     the vision pose measurement less.

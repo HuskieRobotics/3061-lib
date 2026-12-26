@@ -154,8 +154,6 @@ public class ShooterIOTalonFX implements ShooterIO {
         shootMotorBottomTemperatureStatusSignal,
         shootMotorTopVoltageStatusSignal,
         shootMotorBottomVoltageStatusSignal,
-        gamePieceDistanceStatusSignal,
-        gamePieceSignalStrengthStatusSignal,
         gamePieceDetectedStatusSignal);
 
     // In tuning mode, updateInputs reads the closed-loop reference and error, and the SysId
@@ -164,6 +162,11 @@ public class ShooterIOTalonFX implements ShooterIO {
     // velocity control request: the update frequency is set for the frame that contains a signal,
     // and one frame carries both the position and velocity variants of the reference and error.
     if (Constants.TUNING_MODE) {
+      // the game piece's distance and the signal's strength are only logged when tuning
+      Phoenix6Util.registerSignals(
+          gamePieceDetector.getNetwork(),
+          gamePieceDistanceStatusSignal,
+          gamePieceSignalStrengthStatusSignal);
       for (TalonFX motor : new TalonFX[] {shootMotorTop, shootMotorBottom}) {
         Phoenix6Util.exemptFromOptimization(
             motor.getClosedLoopReference(),
@@ -219,12 +222,11 @@ public class ShooterIOTalonFX implements ShooterIO {
                 shootMotorBottomSupplyCurrentStatusSignal,
                 shootMotorBottomTemperatureStatusSignal,
                 shootMotorBottomVoltageStatusSignal));
+    // the detection signal is the only one of the sensor's signals that is refreshed outside of
+    // tuning mode
     inputs.sensorConnected =
         gamePieceSensorConnectedDebouncer.calculate(
-            BaseStatusSignal.isAllGood(
-                gamePieceDistanceStatusSignal,
-                gamePieceSignalStrengthStatusSignal,
-                gamePieceDetectedStatusSignal));
+            BaseStatusSignal.isAllGood(gamePieceDetectedStatusSignal));
 
     // Updates Top Shooter Motor Inputs
     inputs.shootMotorTopStatorCurrent = shootMotorTopStatorCurrentStatusSignal.getValueAsDouble();

@@ -9,13 +9,14 @@ import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 
 /**
  * This command, when executed, instructs the drivetrain subsystem to drive based on the specified
  * values from the controller(s) and enabled features. Configurable deadband and power function are
- * applied to the controller inputs. If the robot isn't in "turbo" mode, the acceleration is limited
- * based on the configurable constraints. This command is designed to be the default command for the
- * drivetrain subsystem.
+ * applied to the controller inputs. If acceleration limiting is enabled on the drivetrain
+ * subsystem, the drivetrain limits the acceleration based on the configurable constraints. This
+ * command is designed to be the default command for the drivetrain subsystem.
  *
  * <p>Requires: the Drivetrain subsystem
  *
@@ -33,7 +34,7 @@ public class TeleopSwerve extends Command {
 
   private static final double DEADBAND = 0.1;
 
-  private final double maxVelocityRPS = RobotConfig.getInstance().getRobotMaxVelocityMPS();
+  private final double maxVelocityMPS = RobotConfig.getInstance().getRobotMaxVelocityMPS();
   private final double maxAngularVelocityRPS =
       RobotConfig.getInstance().getRobotMaxAngularVelocityRPS();
   private final LoggedTunableNumber joystickPower =
@@ -98,13 +99,16 @@ public class TeleopSwerve extends Command {
   @Override
   public void execute() {
 
-    // invert the controller input and apply the deadband and exponential function to make the robot
-    // more responsive to small changes in the controller
-    double xPercentage = modifyAxis(translationXSupplier.getAsDouble(), joystickPower.get());
-    double yPercentage = modifyAxis(translationYSupplier.getAsDouble(), joystickPower.get());
+    // apply the deadband and exponential function to make the robot more responsive to small
+    // changes in the controller
+    Translation2d translationPercentages =
+        modifyTranslation(
+            translationXSupplier.getAsDouble(),
+            translationYSupplier.getAsDouble(),
+            joystickPower.get());
 
-    double xVelocityMPS = maxVelocityRPS * xPercentage;
-    double yVelocityMPS = maxVelocityRPS * yPercentage;
+    double xVelocityMPS = maxVelocityMPS * translationPercentages.getX();
+    double yVelocityMPS = maxVelocityMPS * translationPercentages.getY();
     double rotationalVelocityRPS = 0.0;
 
     Optional<Rotation2d> potentialAngle = this.angleSupplier.get();
@@ -142,6 +146,28 @@ public class TeleopSwerve extends Command {
     double modifiedValue = deadband(value, DEADBAND);
     modifiedValue = Math.copySign(Math.pow(Math.abs(modifiedValue), power), modifiedValue);
     return modifiedValue;
+  }
+
+  /**
+   * Applies a deadband and the specified power to how far the translation stick is pushed, keeping
+   * the direction in which it is pushed. Shaping the stick's distance from its center, rather than
+   * each axis separately, makes the deadband round instead of square, keeps the robot driving in
+   * the direction that the stick points, and limits the result to full speed in every direction (a
+   * stick pushed diagonally to the corner of its range would otherwise command 1.4 times full
+   * speed).
+   *
+   * @param x the raw controller value for the x direction
+   * @param y the raw controller value for the y direction
+   * @param power the power to which the stick's distance from its center should be raised
+   * @return the modified x and y values, as percentages of full speed, whose length is at most 1
+   */
+  public static Translation2d modifyTranslation(double x, double y, double power) {
+    double distance = Math.hypot(x, y);
+    if (distance == 0.0) {
+      return Translation2d.ZERO;
+    }
+    double modifiedDistance = modifyAxis(Math.min(distance, 1.0), power);
+    return new Translation2d(x / distance * modifiedDistance, y / distance * modifiedDistance);
   }
 
   private static double deadband(double value, double deadband) {

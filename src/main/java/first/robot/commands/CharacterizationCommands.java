@@ -131,7 +131,8 @@ public class CharacterizationCommands {
     for (int i = 0; i < 4; i++) {
       wheelDelta += Math.abs(endPositions[i] - startPositions[i]) / 4.0;
     }
-    double wheelRadiusMeters = (gyroDelta * DRIVE_RADIUS) / wheelDelta;
+    // if the wheels haven't turned, there's no radius to calculate (rather than dividing by zero)
+    double wheelRadiusMeters = wheelDelta > 0.0 ? (gyroDelta * DRIVE_RADIUS) / wheelDelta : 0.0;
     return new WheelRadiusResult(wheelDelta, gyroDelta, wheelRadiusMeters);
   }
 

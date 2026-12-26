@@ -97,10 +97,9 @@ public class SwerveRobotOdometry extends RobotOdometry {
    * Updates the pose estimator with the current time, gyro angle, and module positions. The custom
    * pose estimator will be updated via its own mechanism.
    *
-   * @param currentTimeSeconds the current time in seconds. Note that you must use a timestamp
-   *     aligned with the FPGA timebase. Note that this is different than the timebase used by CTRE
-   *     which uses an epoch since system startup (i.e., the epoch of this timestamp is the same
-   *     epoch as Utils.getCurrentTimeSeconds()).
+   * @param currentTimeSeconds the current time in seconds, in the timebase of AdvantageKit's
+   *     timestamps (e.g., Timer.getTimestamp()). From 2027, this is also the timebase of CTRE's
+   *     status signals (Utils.getCurrentTimeSeconds()).
    * @param gyroAngle the current raw heading of the gyro
    * @param modulePositions the current positions of the swerve modules
    * @return the estimated pose of the robot

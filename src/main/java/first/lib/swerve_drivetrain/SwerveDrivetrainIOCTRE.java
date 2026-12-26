@@ -53,7 +53,6 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.system.Notifier;
 import org.wpilib.system.RobotController;
-import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Force;
@@ -368,7 +367,6 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   Queue<Double> continuousGyroYawQueue;
   Queue<Double> rawHeadingQueue;
   Queue<Double> timestampQueue;
-  Queue<Double> ctreTimestampQueue;
 
   // incremented whenever the queues are full and the oldest sample has to be evicted; a non-zero
   // value means a loop overrun exceeded ODOMETRY_QUEUE_CAPACITY_SECONDS of buffering
@@ -547,7 +545,6 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     this.continuousGyroYawQueue = new ArrayBlockingQueue<>(queueCapacity);
     this.rawHeadingQueue = new ArrayBlockingQueue<>(queueCapacity);
     this.timestampQueue = new ArrayBlockingQueue<>(queueCapacity);
-    this.ctreTimestampQueue = new ArrayBlockingQueue<>(queueCapacity);
 
     this.registerTelemetry(this::updateTelemetry);
 
@@ -621,9 +618,8 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
    * added when the queue is full, which is therefore backwards.
    *
    * <p>The Drivetrain subsystem reads the drained arrays by a common index, so they must stay the
-   * same length. Every index-aligned queue has the same capacity and receives exactly one sample
-   * per invocation of updateTelemetry, so they all evict on the same invocation and stay aligned.
-   * Only ctreTimestampQueue is conditional, and it is drained on its own for logging.
+   * same length. Every queue has the same capacity and receives exactly one sample per invocation
+   * of updateTelemetry, so they all evict on the same invocation and stay aligned.
    *
    * @param queue the queue to add the sample to
    * @param sample the sample to add
@@ -671,32 +667,30 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
 
   private void updateTelemetry(SwerveDriveState state) {
     this.odometryLock.lock();
+    try {
+      // update and log the swerve modules telemetry
+      for (int i = 0; i < state.ModuleVelocities.length; i++) {
+        this.offerEvictingOldest(
+            this.drivePositionQueues.get(i), state.ModulePositions[i].distance);
+        this.offerEvictingOldest(
+            this.steerPositionQueues.get(i), state.ModuleVelocities[i].angle.getDegrees());
+      }
 
-    // update and log the swerve modules telemetry
-    for (int i = 0; i < state.ModuleVelocities.length; i++) {
-      this.offerEvictingOldest(this.drivePositionQueues.get(i), state.ModulePositions[i].distance);
+      this.offerEvictingOldest(this.rawHeadingQueue, state.RawHeading.getDegrees());
+
       this.offerEvictingOldest(
-          this.steerPositionQueues.get(i), state.ModuleVelocities[i].angle.getDegrees());
+          this.continuousGyroYawQueue,
+          this.odometryYawStatusSignal.refresh().getValue().in(Degrees));
+
+      // From 2027, CTRE's timestamps (Utils.getCurrentTimeSeconds) and AdvantageKit's (WPILib's
+      // monotonic clock) share a timebase; so, the sample's timestamp is logged as is. All of the
+      // queues evict in lockstep, so count a dropped sample once, here.
+      if (this.offerEvictingOldest(this.timestampQueue, state.Timestamp)) {
+        this.droppedOdometrySampleCount++;
+      }
+    } finally {
+      this.odometryLock.unlock();
     }
-
-    this.offerEvictingOldest(this.rawHeadingQueue, state.RawHeading.getDegrees());
-
-    this.offerEvictingOldest(
-        this.continuousGyroYawQueue, this.odometryYawStatusSignal.refresh().getValue().in(Degrees));
-
-    // convert from the timebase used by getCurrentTimeSeconds to the FPGA timebase to enable
-    // replays. All of the queues evict in lockstep, so count a dropped sample once, here.
-    if (this.offerEvictingOldest(
-        this.timestampQueue,
-        Timer.getTimestamp() - (Utils.getCurrentTimeSeconds() - state.Timestamp))) {
-      this.droppedOdometrySampleCount++;
-    }
-
-    if (Constants.ENABLE_EXTRA_LOGGING) {
-      this.offerEvictingOldest(this.ctreTimestampQueue, state.Timestamp);
-    }
-
-    this.odometryLock.unlock();
   }
 
   @Override
@@ -802,27 +796,26 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
     inputs.drivetrain.successfulDAQs = state.SuccessfulDaqs;
     inputs.drivetrain.failedDAQs = state.FailedDaqs;
 
+    // unlock in a finally block, so that an exception can't leave CTRE's odometry thread waiting
+    // for the lock forever
     this.odometryLock.lock();
+    try {
+      inputs.drivetrain.odometryTimestamps = drain(this.timestampQueue);
 
-    inputs.drivetrain.odometryTimestamps = drain(this.timestampQueue);
+      inputs.drivetrain.odometryYawPositions = drainRotations(this.rawHeadingQueue);
 
-    if (Constants.ENABLE_EXTRA_LOGGING) {
-      inputs.drivetrain.odometryCTRETimestamps = drain(this.ctreTimestampQueue);
+      inputs.drivetrain.odometryContinuousYawDeg = drain(this.continuousGyroYawQueue);
+
+      for (int i = 0; i < this.getModules().length; i++) {
+        inputs.swerve[i].odometryDrivePositionsMeters = drain(this.drivePositionQueues.get(i));
+        inputs.swerve[i].odometryTurnPositions = drainRotations(this.steerPositionQueues.get(i));
+      }
+
+      // read under the lock; the counter is incremented from CTRE's odometry thread
+      inputs.drivetrain.droppedOdometrySamples = this.droppedOdometrySampleCount;
+    } finally {
+      this.odometryLock.unlock();
     }
-
-    inputs.drivetrain.odometryYawPositions = drainRotations(this.rawHeadingQueue);
-
-    inputs.drivetrain.odometryContinuousYawDeg = drain(this.continuousGyroYawQueue);
-
-    for (int i = 0; i < this.getModules().length; i++) {
-      inputs.swerve[i].odometryDrivePositionsMeters = drain(this.drivePositionQueues.get(i));
-      inputs.swerve[i].odometryTurnPositions = drainRotations(this.steerPositionQueues.get(i));
-    }
-
-    // read under the lock; the counter is incremented from CTRE's odometry thread
-    inputs.drivetrain.droppedOdometrySamples = this.droppedOdometrySampleCount;
-
-    this.odometryLock.unlock();
 
     // update tunables
     LoggedTunableNumber.ifChanged(

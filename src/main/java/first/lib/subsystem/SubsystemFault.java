@@ -42,6 +42,7 @@ public class SubsystemFault {
 
   @Override
   public int hashCode() {
-    return Objects.hash(description, timestamp, isWarning);
+    // consistent with equals, which ignores the time at which the fault was detected
+    return Objects.hash(description, isWarning);
   }
 }

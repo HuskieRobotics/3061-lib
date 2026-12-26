@@ -382,7 +382,8 @@ public class VisionIONorthstar implements VisionIO {
         Pose3d robotPose1 = cameraPose1.plus(cameraToRobot);
 
         // Check for ambiguity and select based on estimated rotation
-        if (error0 < error1 * AMBIGUITY_THRESHOLD || error1 < error0 * AMBIGUITY_THRESHOLD) {
+        if (error0 < error1 * SINGLE_TAG_SOLUTION_ERROR_RATIO
+            || error1 < error0 * SINGLE_TAG_SOLUTION_ERROR_RATIO) {
           Rotation2d currentRotation = RobotOdometry.getInstance().getEstimatedPose().getRotation();
           Rotation2d visionRotation0 = robotPose0.toPose2d().getRotation();
           Rotation2d visionRotation1 = robotPose1.toPose2d().getRotation();

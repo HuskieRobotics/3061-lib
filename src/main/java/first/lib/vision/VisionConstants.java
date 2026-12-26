@@ -29,8 +29,16 @@ public final class VisionConstants {
   // not logged
   public static final double POSE_LOG_TIME_SECS = 0.1;
 
-  // the pose ambiguity must be less than this value for the target to be considered valid
+  // a single-tag pose's ambiguity must be less than this value for the pose to be considered valid.
+  // For a single tag, Northstar finds two poses that fit the tag, and VisionIONorthstar reports the
+  // chosen pose's reprojection error (in pixels) as its ambiguity; so, this is a reprojection
+  // error.
   public static final double AMBIGUITY_THRESHOLD = 0.5;
+
+  // For a single tag, VisionIONorthstar chooses between the two poses that fit the tag only if one
+  // pose's reprojection error is less than this fraction of the other's; otherwise, the frame is
+  // too ambiguous to use, and it is dropped. This is a ratio, unlike AMBIGUITY_THRESHOLD.
+  public static final double SINGLE_TAG_SOLUTION_ERROR_RATIO = 0.5;
 
   // the maximum difference, in degrees, between the robot's current rotation and the rotation
   // calculated from the vision target for the pose to be considered valid

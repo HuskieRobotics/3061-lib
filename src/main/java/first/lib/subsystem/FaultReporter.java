@@ -30,10 +30,10 @@ import org.wpilib.util.Alert;
 /**
  * The FaultReporter class is a singleton that is used to check for and publish faults related to
  * registered subsystems and registered devices. It checks for faults only when the robot is
- * disabled at 1 second intervals. Subsystems can register their associated system check command via
- * the registerSystemCheck method. Hardware-specific classes can register their devices via the
- * registerHardware method. All faults are reported via the Alert class. The result of system checks
- * are published to NetworkTables under the "SystemStatus/[subsystemName]" key.
+ * disabled, every FAULT_CHECK_PERIOD_SECS. Subsystems can register their associated system check
+ * command via the registerSystemCheck method. Hardware-specific classes can register their devices
+ * via the registerHardware method. All faults are reported via the Alert class. The result of
+ * system checks are published to NetworkTables under the "SystemStatus/[subsystemName]" key.
  *
  * <p>Each registered Phoenix device is also registered with {@link Phoenix6Util}, which optimizes
  * its CAN bus utilization (refer to {@link Phoenix6Util#optimizeBusUtilization()}).
@@ -101,6 +101,9 @@ public class FaultReporter {
   // how often the devices' CAN health is checked; the devices send it at 4 Hz, which
   // Phoenix6Util.optimizeBusUtilization leaves unchanged
   private static final double CAN_CHECK_PERIOD_SECS = 0.25;
+
+  // how often registered devices are checked for faults while the robot is disabled
+  private static final double FAULT_CHECK_PERIOD_SECS = 5.0;
   // a device must report bad CAN communication for this long before it is alerted, so that a device
   // that is booting isn't
   private static final double BAD_CAN_DEBOUNCE_SECS = 1.0;
@@ -167,10 +170,7 @@ public class FaultReporter {
                   device.clearStickyFaults();
                 }
 
-                for (Alert alert : subsystemFaults.faultAlerts) {
-                  alert.set(false);
-                }
-                subsystemFaults.faultAlerts.clear();
+                closeAlerts(subsystemFaults);
                 subsystemFaults.faults.clear();
               }
             })
@@ -205,7 +205,8 @@ public class FaultReporter {
     CommandScheduler.getInstance()
         .schedule(
             Commands.repeatingSequence(
-                    Commands.runOnce(this::checkForFaultsWhenDisabled), Commands.waitSeconds(5.0))
+                    Commands.runOnce(this::checkForFaultsWhenDisabled),
+                    Commands.waitSeconds(FAULT_CHECK_PERIOD_SECS))
                 .ignoringDisable(true)
                 .withName("check for faults when disabled"));
     CommandScheduler.getInstance()
@@ -257,8 +258,7 @@ public class FaultReporter {
       subsystemFaults.add(fault);
 
       // an alert's id must be unique (from WPILib 2027, the first argument is the id rather than
-      // the
-      // group), or only one of a subsystem's faults would be shown
+      // the group), or only one of a subsystem's faults would be shown
       Alert alert =
           new Alert(
               subsystemName + ": " + fault.description,
@@ -314,11 +314,25 @@ public class FaultReporter {
    */
   private void clearFaults(String subsystemName) {
     SubsystemFaults subsystemFaults = subsystemsFaults.get(subsystemName);
+    closeAlerts(subsystemFaults);
+    subsystemFaults.faults.clear();
+  }
+
+  /**
+   * Removes the alerts for the specified subsystem's faults. Each alert is closed rather than only
+   * set to inactive: from WPILib 2027, an alert's id must be unique, and creating an alert with the
+   * id of one that hasn't been closed throws an AlertException. So, an alert that was only set to
+   * inactive would crash the robot program when its fault is reported again (e.g., when the next
+   * check for faults finds a fault that is still there).
+   *
+   * @param subsystemFaults the subsystem's faults
+   */
+  private static void closeAlerts(SubsystemFaults subsystemFaults) {
     for (Alert alert : subsystemFaults.faultAlerts) {
       alert.set(false);
+      alert.close();
     }
     subsystemFaults.faultAlerts.clear();
-    subsystemFaults.faults.clear();
   }
 
   /**
@@ -479,8 +493,8 @@ public class FaultReporter {
 
   /**
    * Checks for faults in all registered devices when the robot is disabled. This method is
-   * scheduled to run at 1 second intervals when the robot is disabled. It checks for faults in all
-   * registered devices.
+   * scheduled to run every FAULT_CHECK_PERIOD_SECS when the robot is disabled. It checks for faults
+   * in all registered devices.
    */
   private void checkForFaultsWhenDisabled() {
     if (RobotBase.isDisabled()) {
