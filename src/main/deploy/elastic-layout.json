@@ -273,6 +273,7 @@
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/Vision/FL/sending frames",
               "period": 0.06,
+              "data_type": "boolean",
               "true_color": 4283215696,
               "false_color": 4294198070,
               "true_icon": "None",
@@ -289,6 +290,7 @@
             "properties": {
               "topic": "/AdvantageKit/RealOutputs/Vision/FR/sending frames",
               "period": 0.06,
+              "data_type": "boolean",
               "true_color": 4283215696,
               "false_color": 4294198070,
               "true_icon": "None",
