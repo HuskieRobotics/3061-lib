@@ -1,6 +1,7 @@
 package first.lib.vision;
 
 import static first.lib.vision.VisionConstants.AMBIGUITY_THRESHOLD;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,7 +39,10 @@ class CameraTransformCalibratorTest {
   private static final double TRANSLATION_TOLERANCE_METERS = 0.003;
   private static final double ROTATION_TOLERANCE_DEGREES = 0.2;
 
-  /** A robot with one camera, whose configured transform is the true one rounded. */
+  /**
+   * A robot with two cameras: one whose configured transform is the true one rounded, and one
+   * without a calibration pose.
+   */
   private static class TestRobotConfig extends DefaultRobotConfig {
     @Override
     public CameraConfig[] getCameraConfigs() {
@@ -51,6 +55,12 @@ class CameraTransformCalibratorTest {
             .poseForRobotToCameraTransformCalibration(CALIBRATION_POSE)
             .id("front")
             .location("Front")
+            .stdDevFactor(1.0)
+            .build(),
+        CameraConfig.builder()
+            .robotToCameraTransform(TRUE_TRANSFORM)
+            .id("back")
+            .location("Back")
             .stdDevFactor(1.0)
             .build()
       };
@@ -257,6 +267,22 @@ class CameraTransformCalibratorTest {
 
     assertEquals(40, result.sampleCount());
     assertNear(TRUE_TRANSFORM, result.average());
+  }
+
+  @Test
+  void aCameraWithoutACalibrationPoseIsSkipped() {
+    CameraTransformCalibrator calibrator = new CameraTransformCalibrator(2);
+    calibrator.start();
+    for (Transform3d sample : noisySamples(TRUE_TRANSFORM, 30, new Random(9))) {
+      PoseObservation observation = observation(sample, PoseObservationType.MULTI_TAG, 0.0);
+      calibrator.addObservation(0, observation);
+      // the back camera's config has no calibration pose, so its observations are ignored
+      assertDoesNotThrow(() -> calibrator.addObservation(1, observation));
+    }
+    List<Optional<Result>> results = calibrator.finish();
+
+    assertNear(TRUE_TRANSFORM, results.get(0).orElseThrow().average());
+    assertEquals(Optional.empty(), results.get(1));
   }
 
   @Test
