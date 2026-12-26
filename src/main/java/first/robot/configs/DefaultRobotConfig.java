@@ -39,41 +39,45 @@ public class DefaultRobotConfig extends RobotConfig {
 
   // FIXME: update robot dimensions
   private static final double MASS_KG =
-      51.862; // FIXME: update based on measured mass of robot with battery and bumpers
+      62; // FIXME: update based on measured mass of robot with battery and bumpers
   private static final double MOI = 6.0; // FIXME: measure
   private static final double TRACKWIDTH_METERS = 0.523875;
   private static final double WHEELBASE_METERS = 0.52705;
-  private static final double WHEEL_RADIUS_METERS = 0.09845567409 / 2.0;
+  // the nominal radius of MK5n's 4-inch wheels; FIXME: run the wheel radius characterization
+  private static final double WHEEL_RADIUS_METERS = 0.0508;
   private static final double WHEEL_COEFFICIENT_OF_FRICTION =
       1.2; // FIXME: update based on wheel coefficient of friction
   private static final Translation2d FRONT_RIGHT_CORNER_POSITION = new Translation2d(0.36, -0.36);
   private static final double ROBOT_WIDTH_WITH_BUMPERS_METERS = 0.8382;
   private static final double ROBOT_LENGTH_WITH_BUMPERS_METERS = 0.8382;
 
-  private static final double COUPLE_RATIO = 3.125; // FIXME: tune
+  private static final double COUPLE_RATIO = 3.857142857142857; // MK5n's
 
-  // FIXME: tune PID values for the angle and drive motors for the swerve modules
+  // FIXME: tune PID values for the angle and drive motors for the swerve modules, and characterize
+  // the drivetrain with the SysId routines to update the feedforward constants
 
   /* Angle Motor PID Values */
+  // The steer gains are the Tuner X Swerve Project Generator's defaults (corvus 27.0.0) for MK5n R2
+  // modules with Kraken X44 steer motors, with voltage control. The generator calculates kV as 12 V
+  // times the steer gear ratio divided by the steer motor's free speed (125.5 rotations per second
+  // for a Kraken X44); the rest are fixed.
   private static final double ANGLE_KP = 100.0;
   private static final double ANGLE_KI = 0.0;
-  private static final double ANGLE_KD = 0.05;
-
-  // FIXME: characterize the drivetrain and update these constants
-  private static final double ANGLE_KS = 0.1891233333;
-  private static final double ANGLE_KV =
-      0.4399866667 * 2 * Math.PI; // convert from V/(radians/s) to V/(rotations/s)
-  private static final double ANGLE_KA = 0.001663333333;
+  private static final double ANGLE_KD = 0.5;
+  private static final double ANGLE_KS = 0.1;
+  private static final double ANGLE_KV = 2.49;
+  private static final double ANGLE_KA = 0.0;
 
   /* Drive Motor PID Values */
-  private static final double DRIVE_KP = 8.0;
+  // The drive gains are Savanna's (MK5n R2 modules with Kraken X60 drive motors, with
+  // torque-current control; from the SysId routines, and a manually tuned kP): the generator only
+  // offers gains for voltage control. kA is mostly the robot's mass, so it scales with MASS_KG.
+  private static final double DRIVE_KP = 16.0;
   private static final double DRIVE_KI = 0.0;
   private static final double DRIVE_KD = 0.0;
-
-  // FIXME: characterize the drivetrain and update these constants
-  private static final double DRIVE_KS = 5.0;
-  private static final double DRIVE_KV = 0.0;
-  private static final double DRIVE_KA = 0.0;
+  private static final double DRIVE_KS = 2.8277;
+  private static final double DRIVE_KV = 0.060631;
+  private static final double DRIVE_KA = 0.51114;
 
   // FIXME: determine maximum velocities empirically
   private static final double MAX_VELOCITY_MPS = 3.5;
@@ -189,8 +193,8 @@ public class DefaultRobotConfig extends RobotConfig {
 
   @Override
   public SwerveConstants getSwerveConstants() {
-    // FIXME: specify the type of swerve module (MK4, MK4i, MK4n are supported)
-    return SwerveConstants.MK4I_L2_CONSTANTS;
+    // FIXME: specify the type of swerve module (MK4, MK4i, MK4n, and MK5n are supported)
+    return SwerveConstants.MK5N_R2_CONSTANTS;
   }
 
   @Override
