@@ -24,7 +24,6 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.led.LEDPattern;
 import org.wpilib.hardware.led.LEDPattern.GradientType;
 import org.wpilib.hardware.led.LEDReader;
@@ -380,16 +379,21 @@ public abstract class LEDs extends SubsystemBase {
     }
 
     // Update based on robot state
-    if (RobotBase.isDisabled()) { // FIXME: should isDisabled be invoked on RobotBase or RobotState?
-      this.requestState(States.DISABLED);
-      if (lastEnabledAuto && Timer.getTimestamp() - lastEnabledTime < AUTO_FADE_MAX_TIME) {
-        this.requestState(States.AUTO_FADE);
+    if (RobotState.isDisabled()) {
+      // update for demo mode
+      if (Constants.DEMO_MODE) {
+        this.requestState(States.DISABLED_DEMO_MODE);
+      } else {
+        this.requestState(States.DISABLED);
+        if (lastEnabledAuto && Timer.getTimestamp() - lastEnabledTime < AUTO_FADE_MAX_TIME) {
+          this.requestState(States.AUTO_FADE);
+        }
       }
     } else {
-      lastEnabledAuto = RobotBase.isAutonomous();
+      lastEnabledAuto = RobotState.isAutonomous();
       lastEnabledTime = Timer.getTimestamp();
 
-      if (RobotBase.isAutonomous()) {
+      if (RobotState.isAutonomous()) {
         this.requestState(States.AUTO);
       }
     }
@@ -397,11 +401,6 @@ public abstract class LEDs extends SubsystemBase {
     // Update estop state
     if (RobotState.isEStopped()) {
       this.requestState(States.ESTOPPED);
-    }
-
-    // update for demo mode
-    if (Constants.DEMO_MODE && RobotBase.isDisabled()) {
-      this.requestState(States.DISABLED_DEMO_MODE);
     }
   }
 

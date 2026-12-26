@@ -134,7 +134,8 @@ public class CrossSubsystemsCommandsFactory {
   }
 
   public static Command getSnakeDriveCommand(OperatorInterface oi, SwerveDrivetrain drivetrain) {
-    return new TeleopSwerve(
+    TeleopSwerve snakeDrive =
+        new TeleopSwerve(
             drivetrain,
             oi::getTranslateX,
             oi::getTranslateY,
@@ -152,8 +153,9 @@ public class CrossSubsystemsCommandsFactory {
               } else {
                 return Optional.empty();
               }
-            })
-        .withName("Snake Drive Command");
+            });
+    snakeDrive.setName("Snake Drive Command");
+    return snakeDrive;
   }
 
   private static void configureCrossSubsystemsTriggers(
@@ -216,7 +218,8 @@ public class CrossSubsystemsCommandsFactory {
   private static Command getDriveToPoseCommand(
       SwerveDrivetrain swerveDrivetrain, Elevator elevator, OperatorInterface oi) {
     thetaController.enableContinuousInput(-Math.PI, Math.PI);
-    return new DriveToPose(
+    DriveToPose driveToPose =
+        new DriveToPose(
             swerveDrivetrain,
             CrossSubsystemsCommandsFactory::getTargetPose,
             xController,
@@ -228,8 +231,9 @@ public class CrossSubsystemsCommandsFactory {
                 LEDs.getInstance()
                     .requestState(atPose ? LEDs.States.AT_POSE : LEDs.States.AUTO_DRIVING_TO_POSE),
             CrossSubsystemsCommandsFactory::updatePIDConstants,
-            5.0)
-        .withName("drive to pose");
+            5.0);
+    driveToPose.setName("drive to pose");
+    return driveToPose;
   }
 
   private static Command getDriveToPoseOverrideCommand(

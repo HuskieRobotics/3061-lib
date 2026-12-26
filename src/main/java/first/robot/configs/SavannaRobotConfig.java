@@ -135,7 +135,6 @@ public class SavannaRobotConfig extends RobotConfig {
 
   // Back center left camera
   // x, y, z, pitch, yaw
-  // FIXME: update
   private static final Transform3d ROBOT_TO_BCL_CAMERA =
       new Transform3d(
           new Translation3d(-0.236, 0.061, 0.171),
@@ -143,7 +142,6 @@ public class SavannaRobotConfig extends RobotConfig {
 
   // Back center right camera
   // x, y, z, pitch, yaw
-  // FIXME: update
   private static final Transform3d ROBOT_TO_BCH_CAMERA =
       new Transform3d(
           new Translation3d(-0.230, 0.055, 0.222),

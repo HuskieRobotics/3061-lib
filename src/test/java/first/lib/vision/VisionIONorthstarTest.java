@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
@@ -368,7 +367,7 @@ class VisionIONorthstarTest {
     DriverStationSim.setEnabled(enabled);
     DriverStationSim.notifyNewData();
     DriverStationBackend.refreshData();
-    assertEquals(enabled, RobotBase.isEnabled());
+    assertEquals(enabled, RobotState.isEnabled());
   }
 
   private static void assertPosesEqual(Pose3d expected, Pose3d actual) {

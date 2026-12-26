@@ -156,6 +156,16 @@ tasks.register('installSimGuiDefaults') {
     }
 }
 
+// VS Code's "Simulate Robot Code" runs simulateExternalJava, and then launches the simulation itself
+tasks.matching {
+    it.name in [
+        'simulateJava',
+        'simulateExternalJava'
+    ]
+}.configureEach {
+    dependsOn 'installSimGuiDefaults'
+}
+
 tasks.named('run', JavaExec) {
     dependsOn 'installSimGuiDefaults'
     standardInput = System.in

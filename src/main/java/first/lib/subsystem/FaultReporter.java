@@ -21,6 +21,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.motor.PWMMotorController;
 import org.wpilib.math.filter.Debouncer;
@@ -555,7 +556,7 @@ public class FaultReporter {
    * in all registered devices.
    */
   private void checkForFaultsWhenDisabled() {
-    if (RobotBase.isDisabled()) {
+    if (RobotState.isDisabled()) {
       checkForFaults();
     }
   }

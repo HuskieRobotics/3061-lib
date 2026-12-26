@@ -18,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.fields.Field;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Quaternion;
 import org.wpilib.math.geometry.Rotation2d;
@@ -387,7 +387,7 @@ public class VisionIONorthstar implements VisionIO {
           Rotation2d currentRotation = RobotOdometry.getInstance().getEstimatedPose().getRotation();
           Rotation2d visionRotation0 = robotPose0.toPose2d().getRotation();
           Rotation2d visionRotation1 = robotPose1.toPose2d().getRotation();
-          if (RobotBase.isEnabled()) {
+          if (RobotState.isEnabled()) {
             if (Math.abs(currentRotation.minus(visionRotation0).getRadians())
                 < Math.abs(currentRotation.minus(visionRotation1).getRadians())) {
               cameraPose = cameraPose0;

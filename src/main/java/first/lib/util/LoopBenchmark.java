@@ -5,6 +5,7 @@ import java.lang.management.ManagementFactory;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.framework.RobotBase;
 
 /**
@@ -146,9 +147,9 @@ public final class LoopBenchmark {
             System.getProperty("java.version"),
             Runtime.getRuntime().availableProcessors()));
     String robotState =
-        RobotBase.isTeleopEnabled()
+        RobotState.isTeleopEnabled()
             ? "enabled in teleop"
-            : (RobotBase.isEnabled() ? "enabled" : "disabled");
+            : (RobotState.isEnabled() ? "enabled" : "disabled");
     text.append(String.format("Robot: %s%n", robotState));
 
     text.append(

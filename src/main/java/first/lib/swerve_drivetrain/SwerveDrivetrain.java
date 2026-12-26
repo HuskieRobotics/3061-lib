@@ -37,7 +37,7 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.sysid.SysIdRoutine;
 import org.wpilib.driverstation.Alliance;
-import org.wpilib.framework.RobotBase;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.filter.SlewRateLimiter;
 import org.wpilib.math.geometry.Pose2d;
@@ -151,11 +151,6 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
           "NoPoseFromVision",
           "Attempted to reset pose from vision, but no pose was found.",
           Alert.Level.MEDIUM);
-  private Alert pathFileMissingAlert =
-      new Alert(
-          "swerve auto path not found",
-          "Could not find the specified path file.",
-          Alert.Level.HIGH);
 
   private final SwerveRobotOdometry odometry;
   private int constrainPoseToFieldCount = 0;
@@ -995,7 +990,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
             this.inputs.drivetrain.systemCoreAccelX,
             this.inputs.drivetrain.systemCoreAccelY,
             this.inputs.drivetrain.systemCoreAccelZ,
-            RobotBase.isEnabled());
+            RobotState.isEnabled());
     this.logImpacts(SYSTEM_CORE_IMPACT_LOG_KEYS, systemCoreG, this.systemCoreImpactDetector);
     Logger.recordOutput(
         SUBSYSTEM_NAME + "/Collision/SystemCoreIMU/OneG",
@@ -1310,7 +1305,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * stopped moving for the specified period of time, and brake mode is enabled; disable it.
    */
   private void updateBrakeMode() {
-    if (RobotBase.isEnabled()) {
+    if (RobotState.isEnabled()) {
       if (!brakeMode) {
         brakeMode = true;
         setBrakeMode(true, true);
