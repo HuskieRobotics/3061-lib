@@ -2,6 +2,7 @@ package first.robot.commands;
 
 import bline.path.Path;
 import com.pathplanner.lib.commands.PathPlannerAuto;
+import first.lib.RobotConfig;
 import first.lib.differential_drivetrain.DifferentialDrivetrain;
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
 import first.lib.util.FieldConstants;
@@ -44,6 +45,17 @@ public class AutonomousCommandsFactory {
           Rotation2d.PI);
 
   private static AutonomousCommandsFactory autonomousCommandFactory = null;
+
+  // Drive Tuning Low and Drive Tuning High drive at these fractions of the maximum velocity for
+  // these times, in each direction, and stop between driving forward and driving back. Each time
+  // includes accelerating to the velocity (about 0.5 s at 80% of the maximum velocity), and is long
+  // enough to see the velocity settle or oscillate: Drive Tuning Low needs about 1.5 m in each
+  // direction, and Drive Tuning High about 8 m.
+  private static final double DRIVE_TUNING_LOW_FRACTION = 0.1;
+  private static final double DRIVE_TUNING_LOW_HOLD_SECS = 3.0;
+  private static final double DRIVE_TUNING_HIGH_FRACTION = 0.8;
+  private static final double DRIVE_TUNING_HIGH_HOLD_SECS = 2.0;
+  private static final double DRIVE_TUNING_STOP_SECS = 1.0;
 
   /**
    * Returns the Start Point for the robot's alliance: START_POINT on the blue alliance, and
@@ -155,16 +167,25 @@ public class AutonomousCommandsFactory {
         "first-straight",
         createTuningAutoPath("first-straight", drivetrain, true));
 
-    /************ Drive Velocity Tuning ************
+    /************ Drive Tuning Low and Drive Tuning High ************
      *
-     * useful for tuning the drive velocity PID controller
+     * useful for tuning the drive motors' velocity gains, following CTRE's procedure for
+     * TorqueCurrentFOC: with kP low, adjust kS until the robot reaches the low velocity, and kV
+     * until it reaches the high velocity, repeating until neither changes; then increase kP at the
+     * high velocity until the velocity oscillates, and back it off. Each drives forward, holds its
+     * velocity, stops, and drives back.
      *
      */
     OpModeCommands.add(
         RobotMode.UTILITY,
         DRIVETRAIN_TUNING,
-        "Drive Velocity Tuning",
-        this.getDriveVelocityTuningCommand(drivetrain));
+        "Drive Tuning Low",
+        getDriveTuningLowCommand(drivetrain));
+    OpModeCommands.add(
+        RobotMode.UTILITY,
+        DRIVETRAIN_TUNING,
+        "Drive Tuning High",
+        getDriveTuningHighCommand(drivetrain));
 
     /************ Swerve Rotation Tuning ************
      *
@@ -226,36 +247,34 @@ public class AutonomousCommandsFactory {
         RobotMode.AUTONOMOUS, "Differential Example", loadPathPlannerAuto("Differential Auto"));
   }
 
-  private Command getDriveVelocityTuningCommand(SwerveDrivetrain drivetrain) {
+  private Command getDriveTuningLowCommand(SwerveDrivetrain drivetrain) {
+    double velocity =
+        DRIVE_TUNING_LOW_FRACTION * RobotConfig.getInstance().getRobotMaxVelocityMPS();
     return Commands.sequence(
             Commands.runOnce(drivetrain::disableFieldRelative, drivetrain),
-            Commands.repeatingSequence(
-                Commands.deadline(
-                    Commands.waitSeconds(1.0),
-                    Commands.run(() -> drivetrain.drive(2.0, 0.0, 0.0, false, false), drivetrain)),
-                Commands.deadline(
-                    Commands.waitSeconds(1.0),
-                    Commands.run(() -> drivetrain.drive(-0.5, 0.0, 0.0, false, false), drivetrain)),
-                Commands.deadline(
-                    Commands.waitSeconds(1.0),
-                    Commands.run(() -> drivetrain.drive(1.0, 0.0, 0.0, false, false), drivetrain)),
-                Commands.deadline(
-                    Commands.waitSeconds(1.0),
-                    Commands.run(() -> drivetrain.drive(3.0, 0.0, 0.0, false, false), drivetrain)),
-                Commands.deadline(
-                    Commands.waitSeconds(2.0),
-                    Commands.run(() -> drivetrain.drive(1.0, 0.0, 0.0, false, false), drivetrain)),
-                Commands.deadline(
-                    Commands.waitSeconds(2.0),
-                    Commands.run(() -> drivetrain.drive(-1.0, 0.0, 0.0, false, false), drivetrain)),
-                Commands.deadline(
-                    Commands.waitSeconds(1.0),
-                    Commands.run(() -> drivetrain.drive(-3.0, 0.0, 0.0, false, false), drivetrain)),
-                Commands.deadline(
-                    Commands.waitSeconds(2.0),
-                    Commands.run(
-                        () -> drivetrain.drive(-1.0, 0.0, 0.0, false, false), drivetrain))))
-        .withName("Drive Velocity Tuning");
+            Commands.run(() -> drivetrain.drive(velocity, 0.0, 0.0, false, false), drivetrain)
+                .withTimeout(DRIVE_TUNING_LOW_HOLD_SECS),
+            Commands.run(() -> drivetrain.drive(0.0, 0.0, 0.0, false, false), drivetrain)
+                .withTimeout(DRIVE_TUNING_STOP_SECS),
+            Commands.run(() -> drivetrain.drive(-velocity, 0.0, 0.0, false, false), drivetrain)
+                .withTimeout(DRIVE_TUNING_LOW_HOLD_SECS),
+            Commands.runOnce(() -> drivetrain.drive(0.0, 0.0, 0.0, false, false), drivetrain))
+        .withName("Drive Tuning Low");
+  }
+
+  private Command getDriveTuningHighCommand(SwerveDrivetrain drivetrain) {
+    double velocity =
+        DRIVE_TUNING_HIGH_FRACTION * RobotConfig.getInstance().getRobotMaxVelocityMPS();
+    return Commands.sequence(
+            Commands.runOnce(drivetrain::disableFieldRelative, drivetrain),
+            Commands.run(() -> drivetrain.drive(velocity, 0.0, 0.0, false, false), drivetrain)
+                .withTimeout(DRIVE_TUNING_HIGH_HOLD_SECS),
+            Commands.run(() -> drivetrain.drive(0.0, 0.0, 0.0, false, false), drivetrain)
+                .withTimeout(DRIVE_TUNING_STOP_SECS),
+            Commands.run(() -> drivetrain.drive(-velocity, 0.0, 0.0, false, false), drivetrain)
+                .withTimeout(DRIVE_TUNING_HIGH_HOLD_SECS),
+            Commands.runOnce(() -> drivetrain.drive(0.0, 0.0, 0.0, false, false), drivetrain))
+        .withName("Drive Tuning High");
   }
 
   private Command getSwerveRotationTuningCommand(SwerveDrivetrain drivetrain) {
@@ -263,16 +282,16 @@ public class AutonomousCommandsFactory {
             Commands.runOnce(drivetrain::enableFieldRelative, drivetrain),
             Commands.repeatingSequence(
                 Commands.deadline(
-                    Commands.waitSeconds(0.5),
+                    Commands.waitSeconds(2.0),
                     Commands.run(() -> drivetrain.drive(0.1, 0.1, 0.0, true, false), drivetrain)),
                 Commands.deadline(
-                    Commands.waitSeconds(0.5),
+                    Commands.waitSeconds(2.0),
                     Commands.run(() -> drivetrain.drive(-0.1, 0.1, 0.0, true, false), drivetrain)),
                 Commands.deadline(
-                    Commands.waitSeconds(0.5),
+                    Commands.waitSeconds(2.0),
                     Commands.run(() -> drivetrain.drive(-0.1, -0.1, 0.0, true, false), drivetrain)),
                 Commands.deadline(
-                    Commands.waitSeconds(0.5),
+                    Commands.waitSeconds(2.0),
                     Commands.run(() -> drivetrain.drive(0.1, -0.1, 0.0, true, false), drivetrain))))
         .withName("Swerve Rotation Tuning");
   }
