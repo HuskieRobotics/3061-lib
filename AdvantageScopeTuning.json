@@ -65,6 +65,15 @@
                     }
                   },
                   {
+                    "type": "ghost",
+                    "logKey": "/RealOutputs/Drivetrain/OdometryPose",
+                    "logType": "Pose2d",
+                    "visible": true,
+                    "options": {
+                      "color": "#ffff00"
+                    }
+                  },
+                  {
                     "type": "swerveModuleVelocities",
                     "logKey": "/Drivetrain/SwerveMeasuredVelocities",
                     "logType": "SwerveModuleVelocity[]",
@@ -173,6 +182,111 @@
                 "trackingMode": 0,
                 "isFTC": false
               },
+              "controlsHeight": 200
+            },
+            {
+              "type": 1,
+              "title": "skid detection",
+              "controller": {
+                "leftSources": [
+                  {
+                    "type": "stepped",
+                    "logKey": "/RealOutputs/Drivetrain/skidRatio",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#af2437",
+                      "size": "normal"
+                    }
+                  },
+                  {
+                    "type": "stepped",
+                    "logKey": "/RealOutputs/Drivetrain/SpeedMPS",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#2b66a2",
+                      "size": "normal"
+                    }
+                  }
+                ],
+                "rightSources": [
+                  {
+                    "type": "stepped",
+                    "logKey": "/RealOutputs/Drivetrain/SkidCorrectedSampleCount",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#e5b31b",
+                      "size": "normal"
+                    }
+                  },
+                  {
+                    "type": "stepped",
+                    "logKey": "/RealOutputs/Drivetrain/RejectedOdometrySampleCount",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#80588e",
+                      "size": "normal"
+                    }
+                  },
+                  {
+                    "type": "stepped",
+                    "logKey": "/Drivetrain/DroppedOdometrySamples",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#e48b32",
+                      "size": "normal"
+                    }
+                  }
+                ],
+                "discreteSources": [],
+                "leftLockedRange": [
+                  0,
+                  10
+                ],
+                "rightLockedRange": null,
+                "leftUnitConversion": {
+                  "autoTarget": null,
+                  "preset": null
+                },
+                "rightUnitConversion": {
+                  "autoTarget": null,
+                  "preset": null
+                },
+                "leftFilter": 0,
+                "rightFilter": 0,
+                "showRobotMode": true
+              },
+              "controllerUUID": "fmdyegm2jfwx8vukoc7w466jucjphivb",
+              "renderer": null,
+              "controlsHeight": 200
+            },
+            {
+              "type": 6,
+              "title": "skid ratio",
+              "controller": {
+                "sources": [
+                  {
+                    "type": "independent",
+                    "logKey": "/RealOutputs/Drivetrain/skidRatio",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#af2437",
+                      "sampling": "samples"
+                    }
+                  }
+                ],
+                "timeRange": "visible",
+                "rangeMin": 1,
+                "rangeMax": 6,
+                "stepSize": 0.25
+              },
+              "controllerUUID": "roy31rmrs8usm7hlhatel5fpb0sz6nin",
+              "renderer": null,
               "controlsHeight": 200
             },
             {
