@@ -24,7 +24,9 @@ import org.wpilib.system.Timer;
  * unfiltered, it made current-controlled motors (e.g., drive motors with TorqueCurrentFOC) draw and
  * regenerate about 200 A in alternate loops, swinging the voltage between about 8 V and 17 V. The
  * filtered current is also the BFG's reported current, so the voltages and the current stay
- * consistent for the energy monitor's resistance estimates.
+ * consistent for the energy monitor's resistance estimates. As a result, the energy monitor's
+ * Unaccounted current (the BFG's current less the motors') shows transients while the motors'
+ * current changes quickly; otherwise, it's the 3 A modeled for everything else.
  */
 public class BFGIOSim implements BFGIO {
   private static final double RESTING_VOLTAGE_VOLTS = 12.8;
