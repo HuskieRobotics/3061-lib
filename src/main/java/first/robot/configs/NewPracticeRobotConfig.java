@@ -431,6 +431,12 @@ public class NewPracticeRobotConfig extends RobotConfig {
     return DRIVE_TO_POSE_THETA_TOLERANCE_RADIANS;
   }
 
+  // the BFG is on the default CAN port, CAN_S0 (refer to RobotConfig.getBFGCANPort)
+  @Override
+  public int getBFGCANID() {
+    return 0;
+  }
+
   @Override
   public double getMoveToPathFinalVelocityMPS() {
     return SQUARING_SPEED_MPS;
