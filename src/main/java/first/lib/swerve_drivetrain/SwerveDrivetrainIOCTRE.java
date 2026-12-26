@@ -165,16 +165,16 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   private static final double COUPLE_RATIO =
       RobotConfig.getInstance().getAzimuthSteerCouplingRatio();
   private static final double STEER_INERTIA = 0.01;
-  // The simulated inertia that each drive motor turns, at the wheel, in kg*m^2: a quarter of the
-  // robot's mass at the wheel's radius. CTRE's swerve simulation turns each drive motor against
-  // this inertia rather than the robot's mass. With 0.01 kg*m^2, the swerve project generator's
-  // value, the simulated robot accelerated about three times as fast as the real one (about 1.8 g),
-  // so gains tuned on the robot (especially torque-current gains, which depend mostly on the mass)
-  // responded much faster in simulation. Only the simulation uses this inertia.
-  private static final double DRIVE_INERTIA =
-      RobotConfig.getInstance().getMassKG()
-          * Math.pow(RobotConfig.getInstance().getWheelRadiusMeters(), 2)
-          / 4.0;
+  // The simulated inertia that each drive motor turns, at the wheel, in kg*m^2. CTRE's swerve
+  // simulation turns each drive motor against its own inertia, with nothing linking the modules to
+  // the chassis, so no single value is right. A quarter of the robot's mass at the wheel's radius
+  // makes straight-line acceleration realistic. But each module then has to accelerate that mass
+  // whenever its speed changes while the robot translates and rotates at once, which a real chassis
+  // doesn't, and the lag drove the simulated robot far off course (about 20 degrees at full speed
+  // and full rotation, against about 8 with this value). This value, the swerve project
+  // generator's, stands for the wheel and the gearbox; as a result, the simulated robot accelerates
+  // in a straight line about three times as fast as the real one. Only the simulation uses it.
+  private static final double DRIVE_INERTIA = 0.01;
 
   // Simulated voltage necessary to overcome friction
   private static final Voltage STEER_FRICTION_VOLTAGE = Volts.of(0.2);
