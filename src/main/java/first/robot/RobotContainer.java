@@ -452,10 +452,12 @@ public class RobotContainer {
   /** Resets the robot's pose to the Start Point, as the Start Point utility opmode does. */
   public void resetPoseToStartPoint() {
     if (RobotConfig.getInstance().getDrivetrainType() == RobotConfig.DRIVETRAIN_TYPE.DIFFERENTIAL) {
-      differentialDrivetrain.resetPose(AutonomousCommandsFactory.START_POINT);
+      differentialDrivetrain.resetPose(
+          AutonomousCommandsFactory.getStartPoint(differentialDrivetrain.shouldFlipAutoPath()));
     } else if (RobotConfig.getInstance().getDrivetrainType()
         == RobotConfig.DRIVETRAIN_TYPE.SWERVE) {
-      swerveDrivetrain.resetPose(AutonomousCommandsFactory.START_POINT);
+      swerveDrivetrain.resetPose(
+          AutonomousCommandsFactory.getStartPoint(swerveDrivetrain.shouldFlipAutoPath()));
     }
   }
 

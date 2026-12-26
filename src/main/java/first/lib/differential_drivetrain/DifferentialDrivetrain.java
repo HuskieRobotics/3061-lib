@@ -124,7 +124,7 @@ public class DifferentialDrivetrain extends SubsystemBase {
    *
    * @return true if the auto path should be flipped to the red alliance side of the field
    */
-  private boolean shouldFlipAutoPath() {
+  public boolean shouldFlipAutoPath() {
     return Field2d.getInstance().getAlliance() == Alliance.RED;
   }
 
