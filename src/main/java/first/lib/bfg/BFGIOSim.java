@@ -17,6 +17,16 @@ import org.wpilib.system.Timer;
  *
  * <p>The resting voltage doesn't change as the battery discharges, and the motors' current is from
  * the previous robot loop since the BFG is updated before the motors.
+ *
+ * <p>The current that sets the voltages is filtered, with a time constant of a few robot loops. The
+ * voltages are set once per robot loop, from the previous loop's current, while the simulated motor
+ * controllers respond to them within a few milliseconds. A real battery has no such delay. Fed back
+ * unfiltered, it made current-controlled motors (e.g., drive motors with TorqueCurrentFOC) draw and
+ * regenerate about 200 A in alternate loops, swinging the voltage between about 8 V and 17 V. The
+ * filtered current is also the BFG's reported current, so the voltages and the current stay
+ * consistent for the energy monitor's resistance estimates. As a result, the energy monitor's
+ * Unaccounted current (the BFG's current less the motors') shows transients while the motors'
+ * current changes quickly; otherwise, it's the 3 A modeled for everything else.
  */
 public class BFGIOSim implements BFGIO {
   private static final double RESTING_VOLTAGE_VOLTS = 12.8;
@@ -24,6 +34,7 @@ public class BFGIOSim implements BFGIO {
   private static final double WIRING_RESISTANCE_OHMS = 0.005;
   private static final double OTHER_LOADS_AMPS = 3.0;
   private static final double CAPACITY_AH = 18.0;
+  private static final double CURRENT_FILTER_TIME_CONSTANT_SECS = 0.1;
   private static final double SECONDS_PER_HOUR = 3600.0;
 
   private final DoubleSupplier motorAmpsSupplier;
@@ -31,6 +42,7 @@ public class BFGIOSim implements BFGIO {
   private double dodAh = 0.0;
   private double dodWh = 0.0;
   private double lastTimestampSecs = -1.0;
+  private double filteredCurrentAmps = OTHER_LOADS_AMPS;
 
   /**
    * Creates a new simulated BFG IO.
@@ -43,14 +55,22 @@ public class BFGIOSim implements BFGIO {
 
   @Override
   public void updateInputs(BFGIOInputs inputs) {
-    double currentAmps = motorAmpsSupplier.getAsDouble() + OTHER_LOADS_AMPS;
+    double timestampSecs = Timer.getTimestamp();
+    double periodSecs = lastTimestampSecs >= 0.0 ? timestampSecs - lastTimestampSecs : 0.0;
+
+    // filter the current (refer to the class's comment)
+    double unfilteredCurrentAmps = motorAmpsSupplier.getAsDouble() + OTHER_LOADS_AMPS;
+    filteredCurrentAmps +=
+        (unfilteredCurrentAmps - filteredCurrentAmps)
+            * periodSecs
+            / (CURRENT_FILTER_TIME_CONSTANT_SECS + periodSecs);
+    double currentAmps = filteredCurrentAmps;
+
     double batteryVoltageVolts = RESTING_VOLTAGE_VOLTS - BATTERY_RESISTANCE_OHMS * currentAmps;
     double controllerVoltageVolts = batteryVoltageVolts - WIRING_RESISTANCE_OHMS * currentAmps;
     SystemcoreSim.setVInVoltage(Math.max(0.0, controllerVoltageVolts));
 
-    double timestampSecs = Timer.getTimestamp();
     if (lastTimestampSecs >= 0.0) {
-      double periodSecs = timestampSecs - lastTimestampSecs;
       dodAh += currentAmps * periodSecs / SECONDS_PER_HOUR;
       dodWh += batteryVoltageVolts * currentAmps * periodSecs / SECONDS_PER_HOUR;
     }

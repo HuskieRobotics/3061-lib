@@ -165,7 +165,16 @@ public class SwerveDrivetrainIOCTRE extends SwerveDrivetrain<TalonFX, TalonFX, C
   private static final double COUPLE_RATIO =
       RobotConfig.getInstance().getAzimuthSteerCouplingRatio();
   private static final double STEER_INERTIA = 0.01;
-  private static final double DRIVE_INERTIA = 0.01;
+  // The simulated inertia that each drive motor turns, at the wheel, in kg*m^2: a quarter of the
+  // robot's mass at the wheel's radius. CTRE's swerve simulation turns each drive motor against
+  // this inertia rather than the robot's mass. With 0.01 kg*m^2, the swerve project generator's
+  // value, the simulated robot accelerated about three times as fast as the real one (about 1.8 g),
+  // so gains tuned on the robot (especially torque-current gains, which depend mostly on the mass)
+  // responded much faster in simulation. Only the simulation uses this inertia.
+  private static final double DRIVE_INERTIA =
+      RobotConfig.getInstance().getMassKG()
+          * Math.pow(RobotConfig.getInstance().getWheelRadiusMeters(), 2)
+          / 4.0;
 
   // Simulated voltage necessary to overcome friction
   private static final Voltage STEER_FRICTION_VOLTAGE = Volts.of(0.2);
