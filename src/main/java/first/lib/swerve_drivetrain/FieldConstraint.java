@@ -11,6 +11,9 @@ import org.wpilib.math.geometry.Pose2d;
  * are centered on the robot. A robot whose dimensions aren't specified (i.e., are zero) is treated
  * as a point, which constrains only its center.
  *
+ * <p>The origin of WPILib's field coordinate system is the center of the field (from 2027); so, the
+ * field's walls are at x = ±length / 2 and y = ±width / 2.
+ *
  * <p>Only small excursions are corrected; refer to getCorrection.
  */
 final class FieldConstraint {
@@ -93,8 +96,14 @@ final class FieldConstraint {
     double halfExtentX = this.getHalfExtentX(pose);
     double halfExtentY = this.getHalfExtentY(pose);
     return new Pose2d(
-        Math.clamp(pose.getX(), halfExtentX, this.fieldLengthMeters - halfExtentX),
-        Math.clamp(pose.getY(), halfExtentY, this.fieldWidthMeters - halfExtentY),
+        Math.clamp(
+            pose.getX(),
+            -this.fieldLengthMeters / 2.0 + halfExtentX,
+            this.fieldLengthMeters / 2.0 - halfExtentX),
+        Math.clamp(
+            pose.getY(),
+            -this.fieldWidthMeters / 2.0 + halfExtentY,
+            this.fieldWidthMeters / 2.0 - halfExtentY),
         pose.getRotation());
   }
 

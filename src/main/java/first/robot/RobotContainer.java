@@ -12,14 +12,14 @@ import first.lib.differential_drivetrain.DifferentialDrivetrainIOXRP;
 import first.lib.energy.EnergyMonitor;
 import first.lib.leds.LEDs;
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
-import first.lib.swerve_drivetrain.SwerveDrivetrainIO;
+import first.lib.swerve_drivetrain.SwerveDrivetrainIOBlank;
 import first.lib.swerve_drivetrain.SwerveDrivetrainIOCTRE;
 import first.lib.util.FieldConstants;
 import first.lib.vision.Vision;
 import first.lib.vision.VisionIO;
+import first.lib.vision.VisionIOBlank;
 import first.lib.vision.VisionIONorthstar;
 import first.lib.vision.VisionIONorthstarSim;
-import first.lib.vision.VisionIOPhotonVision;
 import first.robot.Constants.Mode;
 import first.robot.commands.ArmCommandFactory;
 import first.robot.commands.AutonomousCommandsFactory;
@@ -32,28 +32,28 @@ import first.robot.configs.NewPracticeRobotConfig;
 import first.robot.configs.NorthstarTestPlatformConfig;
 import first.robot.configs.PracticeBoardConfig;
 import first.robot.configs.SavannaRobotConfig;
-import first.robot.configs.VisionTestPlatformConfig;
 import first.robot.configs.XRPRobotConfig;
 import first.robot.operator_interface.OISelector;
 import first.robot.operator_interface.OperatorInterface;
 import first.robot.subsystems.arm.Arm;
-import first.robot.subsystems.arm.ArmIO;
+import first.robot.subsystems.arm.ArmIOBlank;
 import first.robot.subsystems.arm.ArmIOXRP;
 import first.robot.subsystems.elevator.Elevator;
-import first.robot.subsystems.elevator.ElevatorIO;
+import first.robot.subsystems.elevator.ElevatorIOBlank;
 import first.robot.subsystems.manipulator.Manipulator;
-import first.robot.subsystems.manipulator.ManipulatorIO;
+import first.robot.subsystems.manipulator.ManipulatorIOBlank;
 import first.robot.subsystems.shooter.Shooter;
-import first.robot.subsystems.shooter.ShooterIO;
+import first.robot.subsystems.shooter.ShooterIOBlank;
 import first.robot.visualizations.RobotVisualization;
 import java.util.Optional;
-import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.tunable.TunableDouble;
+import org.wpilib.tunable.Tunables;
 import org.wpilib.util.Alert;
 
 /**
@@ -75,10 +75,9 @@ public class RobotContainer {
   private Shooter shooter;
   private RobotVisualization visualization;
 
-  private final LoggedNetworkNumber endgameAlert1 =
-      new LoggedNetworkNumber("/Tuning/Endgame Alert #1", 20.0);
-  private final LoggedNetworkNumber endgameAlert2 =
-      new LoggedNetworkNumber("/Tuning/Endgame Alert #2", 10.0);
+  // published under /Tunables, and logged and replayed by AdvantageKit under TunableInputs
+  private final TunableDouble endgameAlert1 = Tunables.addDouble("/Tuning/Endgame Alert #1", 20.0);
+  private final TunableDouble endgameAlert2 = Tunables.addDouble("/Tuning/Endgame Alert #2", 10.0);
 
   private Alert tuningAlert = new Alert("tuningMode", "Tuning mode enabled", Alert.Level.LOW);
 
@@ -127,11 +126,6 @@ public class RobotContainer {
             createPracticeBoardSubsystems();
             break;
           }
-        case ROBOT_VISION_TEST_PLATFORM:
-          {
-            createVisionTestPlatformSubsystems();
-            break;
-          }
         case ROBOT_NORTHSTAR_TEST_PLATFORM:
           {
             createNorthstarTestPlatformSubsystems();
@@ -147,20 +141,20 @@ public class RobotContainer {
       }
 
     } else {
-      swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
+      swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIOBlank());
 
       CameraConfig[] cameraConfigs = config.getCameraConfigs();
       VisionIO[] visionIOs = new VisionIO[cameraConfigs.length];
       for (int i = 0; i < visionIOs.length; i++) {
-        visionIOs[i] = new VisionIO() {};
+        visionIOs[i] = new VisionIOBlank();
       }
       vision = new Vision(visionIOs);
 
       // FIXME: initialize other subsystems
-      arm = new Arm(new ArmIO() {});
-      elevator = new Elevator(new ElevatorIO() {});
-      manipulator = new Manipulator(new ManipulatorIO() {});
-      shooter = new Shooter(new ShooterIO() {});
+      arm = new Arm(new ArmIOBlank());
+      elevator = new Elevator(new ElevatorIOBlank());
+      manipulator = new Manipulator(new ManipulatorIOBlank());
+      shooter = new Shooter(new ShooterIOBlank());
       visualization = new RobotVisualization(elevator);
     }
 
@@ -203,9 +197,6 @@ public class RobotContainer {
       case ROBOT_PRACTICE_BOARD:
         config = new PracticeBoardConfig();
         break;
-      case ROBOT_VISION_TEST_PLATFORM:
-        config = new VisionTestPlatformConfig();
-        break;
       case ROBOT_NORTHSTAR_TEST_PLATFORM:
         config = new NorthstarTestPlatformConfig();
         break;
@@ -228,10 +219,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
@@ -246,10 +237,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
@@ -277,10 +268,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
@@ -289,49 +280,28 @@ public class RobotContainer {
     vision = new Vision(new VisionIO[] {});
 
     arm = new Arm(new ArmIOXRP());
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
   private void createPracticeBoardSubsystems() {
     // change the following to connect the subsystem being tested to actual hardware
-    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
+    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIOBlank());
     vision = new Vision(new VisionIO[] {});
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
-    visualization = new RobotVisualization(elevator);
-  }
-
-  private void createVisionTestPlatformSubsystems() {
-    // change the following to connect the subsystem being tested to actual hardware
-    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
-
-    CameraConfig[] cameraConfigs = config.getCameraConfigs();
-    VisionIO[] visionIOs = new VisionIO[cameraConfigs.length];
-    for (int i = 0; i < visionIOs.length; i++) {
-      visionIOs[i] =
-          new VisionIOPhotonVision(
-              cameraConfigs[i].id(), FieldConstants.defaultAprilTagType.getLayout());
-    }
-    vision = new Vision(visionIOs);
-
-    // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
   private void createNorthstarTestPlatformSubsystems() {
     // change the following to connect the subsystem being tested to actual hardware
-    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIO() {});
+    swerveDrivetrain = new SwerveDrivetrain(new SwerveDrivetrainIOBlank());
 
     CameraConfig[] cameraConfigs = config.getCameraConfigs();
     VisionIO[] visionIOs = new VisionIO[cameraConfigs.length];
@@ -341,10 +311,10 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
-    arm = new Arm(new ArmIO() {});
-    elevator = new Elevator(new ElevatorIO() {});
-    manipulator = new Manipulator(new ManipulatorIO() {});
-    shooter = new Shooter(new ShooterIO() {});
+    arm = new Arm(new ArmIOBlank());
+    elevator = new Elevator(new ElevatorIOBlank());
+    manipulator = new Manipulator(new ManipulatorIOBlank());
+    shooter = new Shooter(new ShooterIOBlank());
     visualization = new RobotVisualization(elevator);
   }
 
@@ -360,14 +330,16 @@ public class RobotContainer {
     // to FieldZones). Add the zones that divide the field without overlapping first. For example:
     //
     // FieldZones zones = FieldZones.getInstance();
+    // // the origin of the field is its center (from 2027), and the positive x axis points toward
+    // // the blue alliance wall (at x = 8.27 m on 2026's field)
     // // a zone that belongs to an alliance: always the robot's own alliance zone
-    // zones.addZone("AllianceZone", rectangle(-1.0, -1.0, 4.0, 9.0));
+    // zones.addZone("AllianceZone", rectangle(4.3, -5.0, 9.3, 5.0));
     // // a zone at both ends of the field: every region given is at the blue alliance's end, and
     // // each one is also flipped to the red alliance's end. So, this one Trench zone covers four
     // // trenches: the two given, on either side of the field at the blue alliance's end, and their
     // // flipped copies at the red alliance's end.
     // zones.addZoneAtBothEnds(
-    //     "Trench", rectangle(3.0, 6.8, 6.0, 8.1), rectangle(3.0, -0.1, 6.0, 1.2));
+    //     "Trench", rectangle(2.3, -4.1, 5.3, -2.8), rectangle(2.3, 2.8, 5.3, 4.1));
     //
     // where rectangle(minX, minY, maxX, maxY) creates a Region2d from the rectangle's corners.
     // Then, for example, a subsystem can check FieldZones.getInstance().isInZone("Trench").
@@ -406,19 +378,17 @@ public class RobotContainer {
     }
 
     // Endgame alerts
-    new Trigger(
-            () ->
-                RobotBase.isTeleopEnabled()
-                    && MatchState.getMatchTime() > 0.0
-                    && MatchState.getMatchTime() <= Math.round(endgameAlert1.get()))
+    new Trigger(() ->
+        RobotBase.isTeleopEnabled()
+            && MatchState.getMatchTime() > 0.0
+            && MatchState.getMatchTime() <= Math.round(endgameAlert1.get()))
         .onTrue(
             Commands.run(() -> LEDs.getInstance().requestState(LEDs.States.ENDGAME_ALERT))
                 .withTimeout(1));
-    new Trigger(
-            () ->
-                RobotBase.isTeleopEnabled()
-                    && MatchState.getMatchTime() > 0.0
-                    && MatchState.getMatchTime() <= Math.round(endgameAlert2.get()))
+    new Trigger(() ->
+        RobotBase.isTeleopEnabled()
+            && MatchState.getMatchTime() > 0.0
+            && MatchState.getMatchTime() <= Math.round(endgameAlert2.get()))
         .onTrue(
             Commands.sequence(
                 Commands.run(() -> LEDs.getInstance().requestState(LEDs.States.ENDGAME_ALERT))
@@ -452,8 +422,8 @@ public class RobotContainer {
   }
 
   /**
-   * Check if the alliance color has changed; if so, update the vision subsystem and Field2d
-   * singleton.
+   * Check if the alliance color has changed; if so, update the Field2d singleton, which the rest of
+   * the code asks for the alliance.
    */
   public void checkAllianceColor() {
     Optional<Alliance> alliance = MatchState.getAlliance();
@@ -475,7 +445,7 @@ public class RobotContainer {
     FieldZones.getInstance().update();
   }
 
-  public void autonomousInit() {
+  public void autonomousStart() {
     // add robot-wide code here that will be executed when autonomous starts
   }
 
@@ -489,7 +459,7 @@ public class RobotContainer {
     }
   }
 
-  public void teleopInit() {
+  public void teleopStart() {
     // check if the alliance color has changed based on the FMS data; if the robot power cycled
     // during a match, this would be the first opportunity to check the alliance color based on FMS
     // data.

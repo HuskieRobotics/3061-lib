@@ -1,8 +1,10 @@
 package first.lib;
 
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.CANBus.CANSpeed;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.pathplanner.lib.config.ModuleConfig;
+import first.lib.phoenix6.Phoenix6Util;
 import first.lib.swerve_drivetrain.swerve.SwerveConstants;
 import lombok.Builder;
 import org.wpilib.hardware.bus.CANPort;
@@ -12,6 +14,7 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.DifferentialDriveKinematics;
 import org.wpilib.math.kinematics.SwerveDriveKinematics;
 import org.wpilib.math.system.DCMotor;
+import org.wpilib.util.Alert;
 
 @java.lang.SuppressWarnings({"java:S3010", "java:S3400"})
 public abstract class RobotConfig {
@@ -611,21 +614,55 @@ public abstract class RobotConfig {
   }
 
   /**
-   * Returns a reference the CAN bus. Defaults to the rio (non-FD) CAN bus.
+   * Returns the CAN bus of the swerve drivetrain's devices: its drive and steer motors, its steer
+   * encoders, and its Pigeon. Defaults to SystemCore's CAN_S2 port at CAN FD speed, which is the
+   * only SystemCore CAN port that supports CAN FD (refer to getSystemcoreCANFDBus). CAN FD carries
+   * the drivetrain's signals at the odometry frequency (refer to getOdometryUpdateFrequency) and
+   * the drive motors' dynamic current limits, which are ignored on CAN 2.0. Override to use a
+   * CANivore.
    *
-   * @return
+   * @return the CAN bus of the swerve drivetrain's devices
+   */
+  public CANBus getSwerveCANBus() {
+    return getSystemcoreCANFDBus();
+  }
+
+  // SystemCore's CAN_S2 port, which is set to CAN FD speed the first time that it is requested
+  private static CANBus systemcoreCANFDBus = null;
+  private static final Alert systemcoreCANSpeedAlert =
+      new Alert("systemcoreCANSpeed", "", Alert.Level.HIGH);
+
+  /**
+   * Returns SystemCore's CAN_S2 port, set to CAN FD speed. The speed is set the first time this
+   * method is invoked; Phoenix requires that to happen before any device on the bus is constructed.
+   * So, a robot config must get the bus from this method rather than constructing it.
+   *
+   * <p>Every device on the bus must support CTRE's CAN FD; for example, REV's devices don't.
+   *
+   * @return SystemCore's CAN_S2 port at CAN FD speed
+   */
+  protected static synchronized CANBus getSystemcoreCANFDBus() {
+    if (systemcoreCANFDBus == null) {
+      Phoenix6Util.checkError(
+          CANBus.setSystemcoreCANSpeed(CANPort.CAN_S2, CANSpeed.CANFD_CTRE),
+          "failed to set SystemCore's CAN_S2 port to CAN FD; the drivetrain runs at CAN 2.0:",
+          systemcoreCANSpeedAlert);
+      systemcoreCANFDBus = new CANBus(CANPort.CAN_S2);
+    }
+    return systemcoreCANFDBus;
+  }
+
+  /**
+   * Returns a reference the CAN bus of the robot's devices other than the swerve drivetrain's
+   * (refer to getSwerveCANBus). Defaults to the system's default CAN bus, which on SystemCore is
+   * its CAN_S2 port.
+   *
+   * @return the CAN bus of the robot's devices other than the swerve drivetrain's
    */
   public CANBus getCANBus() {
 
     return new CANBus();
   }
-
-  /**
-   * Returns the CAN ID of the pneumatics hub. Must be overridden.
-   *
-   * @return the CAN ID of the pneumatics hub
-   */
-  public abstract int getPneumaticsHubCANID();
 
   /**
    * Returns the CAN ID of the Playing With Fusion Battery Fuel Gauge (BFG). Defaults to -1, which
@@ -645,37 +682,6 @@ public abstract class RobotConfig {
    */
   public CANPort getBFGCANPort() {
     return CANPort.CAN_S0;
-  }
-
-  /**
-   * Returns the analog input channel number to which the flow sensor is connected. Defaults to 0.
-   *
-   * @return the analog input channel number to which the flow sensor is connected
-   */
-  public int getFlowSensorChannel() {
-    return 0;
-  }
-
-  /**
-   * Returns the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   * upstream of the regulator (i.e., high pressure). Defaults to 0.
-   *
-   * @return the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   *     upstream of the regulator (i.e., high pressure)
-   */
-  public int getRevHighPressureSensorChannel() {
-    return 0;
-  }
-
-  /**
-   * Returns the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   * downstream of the regulator (i.e., low pressure). Defaults to 1.
-   *
-   * @return the channel on the Rev Pneumatics Hub to which the Rev pressure sensor monitoring
-   *     downstream of the regulator (i.e., low pressure)
-   */
-  public int getRevLowPressureSensorChannel() {
-    return 1;
   }
 
   /**

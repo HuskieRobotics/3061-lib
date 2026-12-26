@@ -6,8 +6,8 @@ package first.lib.energy;
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.TalonFX;
-import first.lib.Phoenix6Util;
 import first.lib.bfg.BFG;
+import first.lib.phoenix6.Phoenix6Util;
 import first.lib.util.LoggedTracer;
 import first.robot.Constants;
 import java.util.ArrayList;
@@ -100,6 +100,16 @@ import org.wpilib.units.measure.Current;
  *   <li>Energy/Budget/DriveLimitAmps: the drive budget divided among the drive motors, rounded down
  *       to a step and no less than a minimum; compare it to the drive motors' supply current limit
  * </ul>
+ *
+ * <p>The dynamic drive current limit can be applied without changing the drive motors'
+ * configurations. From 2027, Phoenix 6's {@code SwerveDrivetrain.setDriveDynamicCurrentLimits}
+ * sends current limits with every control request to the drive motors, which then override the
+ * configured limits. That is much more efficient than writing each drive motor's current limit
+ * configuration whenever the limit changes, which blocks and is meant to be done rarely; so, the
+ * limit can follow the budget every loop. Dynamic current limits work only on CAN FD (a CANivore,
+ * or a SystemCore CAN bus at CAN FD speed) and are ignored on CAN 2.0. Each drive motor reports
+ * whether they're in effect (its DynamicCurrentLimitsActive signal). Applying the limit is phase 3
+ * of the energy monitor (refer to https://github.com/HuskieRobotics/3061-lib/issues/191).
  *
  * <p>Since every group's energy is logged as Energy/[group]/Joules, the sum of these entries is the
  * total energy used by the robot. To keep that true, nothing else is logged as
@@ -318,7 +328,7 @@ public class EnergyMonitor extends SubsystemBase {
 
     // use the actual time since the previous loop, which is longer than the nominal loop period if
     // the loop overruns
-    long timestampNanos = Logger.getTimestamp();
+    long timestampNanos = Logger.getTimestampNanos();
     double periodSecs =
         lastTimestampNanos < 0 ? 0.0 : (timestampNanos - lastTimestampNanos) / 1.0e9;
     lastTimestampNanos = timestampNanos;

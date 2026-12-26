@@ -2,7 +2,7 @@
   "fileName": "BLine-Lib-2027.json",
   "name": "BLine-Lib 2027 Beta",
   "version": "2027.0.0-beta.3",
-  "wpilibYear": "2027_alpha7",
+  "wpilibVersion": "2027.1-1",
   "uuid": "4b7270e9-4e8d-4e7b-8cf0-5805f12c3c7d",
   "mavenUrls": [
     "https://jitpack.io"

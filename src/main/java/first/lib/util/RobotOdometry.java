@@ -86,10 +86,10 @@ public abstract class RobotOdometry {
    * especially, the latency.
    *
    * @param visionRobotPoseMeters the pose of the robot as determined by vision
-   * @param timestampSeconds the timestamp of the vision measurement. . Note that you must use a
-   *     timestamp aligned with the FPGA timebase. Note that this is different than the timebase
-   *     used by CTRE which uses an epoch since system startup (i.e., the epoch of this timestamp is
-   *     the same epoch as Utils.getCurrentTimeSeconds()).
+   * @param timestampSeconds the timestamp of the vision measurement, in the timebase of
+   *     AdvantageKit's timestamps (WPILib's monotonic clock, as Timer.getTimestamp() returns). From
+   *     2027, this is also the timebase of CTRE's status signals (Utils.getCurrentTimeSeconds()),
+   *     which the custom pose estimator uses; so, the timestamp needs no conversion.
    * @param latencyAdjustmentSeconds the latency adjustment of the vision system in seconds
    * @param visionMeasurementStdDevs the standard deviations of the vision measurement
    */

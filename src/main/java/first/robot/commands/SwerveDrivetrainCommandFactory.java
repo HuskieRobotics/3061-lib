@@ -14,11 +14,11 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 public class SwerveDrivetrainCommandFactory {
 
-  private static final double WALL_SNAP_TOLERANCE_METERS = Units.inchesToMeters(30);
+  private static final double WALL_SNAP_TOLERANCE_METERS = UnitConversions.inchesToMeters(30);
 
   private SwerveDrivetrainCommandFactory() {}
 
@@ -29,10 +29,11 @@ public class SwerveDrivetrainCommandFactory {
      * maximum velocities. The velocities may be specified from either the robot's frame of
      * reference or the field's frame of reference. In the robot's frame of reference, the positive
      * x direction is forward; the positive y direction, left; position rotation, CCW. In the field
-     * frame of reference, the origin of the field to the lower left corner (i.e., the corner of the
-     * field to the driver's right). Zero degrees is away from the driver and increases in the CCW
-     * direction. This is why the left joystick's y axis specifies the velocity in the x direction
-     * and the left joystick's x axis specifies the velocity in the y direction.
+     * frame of reference, the velocities are relative to the driver: the positive x direction is
+     * away from the driver's alliance wall, and the positive y direction is to the driver's left
+     * (the drivetrain accounts for which alliance the driver is on). This is why the left
+     * joystick's y axis specifies the velocity in the x direction and the left joystick's x axis
+     * specifies the velocity in the y direction.
      */
     swerveDrivetrain.setDefaultCommand(getDefaultTeleopSwerveCommand(oi, swerveDrivetrain));
 
@@ -103,16 +104,15 @@ public class SwerveDrivetrainCommandFactory {
     // (double), current y (double), and current rotation (Rotation2d)
     oi.getCurrentPoseButton()
         .onTrue(
-            Commands.runOnce(
-                    () ->
-                        System.out.println(
-                            "new Pose2d("
-                                + swerveDrivetrain.getPose().getTranslation().getX()
-                                + ", "
-                                + swerveDrivetrain.getPose().getTranslation().getY()
-                                + ", Rotation2d.fromDegrees("
-                                + swerveDrivetrain.getPose().getRotation().getDegrees()
-                                + "));"))
+            Commands.runOnce(() ->
+                    System.out.println(
+                        "new Pose2d("
+                            + swerveDrivetrain.getPose().getTranslation().getX()
+                            + ", "
+                            + swerveDrivetrain.getPose().getTranslation().getY()
+                            + ", Rotation2d.fromDegrees("
+                            + swerveDrivetrain.getPose().getRotation().getDegrees()
+                            + "));"))
                 .ignoringDisable(true)
                 .withName("print current pose"));
 
@@ -147,12 +147,13 @@ public class SwerveDrivetrainCommandFactory {
         // traversal
         double currentYPose = drivetrain.getPose().getY();
 
-        // see which of the two walls we are closer to
-        boolean closerToLeft = currentYPose < WALL_SNAP_TOLERANCE_METERS;
-        boolean closerToRight =
-            currentYPose > (FieldConstants.fieldWidth - WALL_SNAP_TOLERANCE_METERS);
+        // see whether the robot is near either side wall; the origin of the field is its center
+        // (from 2027), so the side walls are at y = ±fieldWidth / 2
+        double sideWallY = FieldConstants.fieldWidth / 2.0;
+        boolean nearNegativeYWall = currentYPose < -sideWallY + WALL_SNAP_TOLERANCE_METERS;
+        boolean nearPositiveYWall = currentYPose > sideWallY - WALL_SNAP_TOLERANCE_METERS;
 
-        if ((closerToLeft || closerToRight)) {
+        if (nearNegativeYWall || nearPositiveYWall) {
           double nearest90DegreeAngle =
               Math.round(currentRotationDeg / 90.0) * 90.0; // nearest multiple of 90 degrees
           Rotation2d targetRotation = Rotation2d.fromDegrees(nearest90DegreeAngle);

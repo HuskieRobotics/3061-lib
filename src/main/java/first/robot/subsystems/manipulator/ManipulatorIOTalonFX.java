@@ -9,8 +9,8 @@ import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import first.lib.Phoenix6Util;
 import first.lib.RobotConfig;
+import first.lib.phoenix6.Phoenix6Util;
 import first.lib.subsystem.FaultReporter;
 import org.wpilib.hardware.discrete.DigitalInput; // imported this class for the sensors
 import org.wpilib.math.filter.Debouncer;

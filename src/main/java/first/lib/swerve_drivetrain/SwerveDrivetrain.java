@@ -20,6 +20,7 @@ import first.lib.subsystem.FaultReporter;
 import first.lib.swerve_drivetrain.SwerveDrivetrainConstants.SysIDCharacterizationMode;
 import first.lib.util.CustomPoseEstimator;
 import first.lib.util.FieldConstants;
+import first.lib.util.FieldFlipping;
 import first.lib.util.LoggedTracer;
 import first.lib.util.LoggedTunableNumber;
 import first.lib.util.MathUtils;
@@ -50,7 +51,7 @@ import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.util.Alert;
@@ -122,15 +123,15 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
   private FollowPathV2.Builder pathBuilder;
 
-  private boolean isFieldRelative = true;
+  private boolean fieldRelativeEnabled = true;
   private boolean isTranslationSlowMode = false;
   private boolean isRotationSlowMode = false;
   private double slowModeMultiplier = RobotConfig.getInstance().getRobotSlowModeMultiplier();
 
-  // set to true upon construction to trigger disabling break mode shortly after the code starts
+  // set to true upon construction to trigger disabling brake mode shortly after the code starts
   private boolean brakeMode = true;
   private Timer brakeModeTimer = new Timer();
-  private static final double BREAK_MODE_DELAY_SEC = 10.0;
+  private static final double BRAKE_MODE_DELAY_SEC = 10.0;
 
   private SlewRateLimiter xFilter =
       new SlewRateLimiter(RobotConfig.getInstance().getRobotMaxAccelerationWhenLimitedMPSPS());
@@ -192,8 +193,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * grips carpet with a coefficient of friction of about 2.25 (Spectrum 3847's tilt-table test), so
    * the motors are the limit: at the 60 A slip current (SwerveConstants.DRIVE_PEAK_CURRENT_LIMIT),
    * four Kraken X60s at the MK5n R2 ratio accelerate Savanna (62 kg) at about 0.94 g. So more than
-   * IMPACT_THRESHOLD_G must come from outside the robot: a collision, a wall, or a field element. If
-   * the slip current is raised past about 96 A, the drivetrain alone could reach the threshold.
+   * IMPACT_THRESHOLD_G must come from outside the robot: a collision, a wall, or a field element.
+   * If the slip current is raised past about 96 A, the drivetrain alone could reach the threshold.
    * An impact ends when the acceleration falls below IMPACT_END_G, which keeps a single, ringing
    * impact from being counted more than once.
    */
@@ -265,8 +266,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private final SysIdRoutine sysIdRoutineTranslationCurrent =
       new SysIdRoutine(
           new SysIdRoutine.Config(
-              Volts.of(10).per(Second), // Use ramp rate of 5 A/s
-              Volts.of(20), // Use dynamic step of 10 A
+              Volts.of(10).per(Second), // Use ramp rate of 10 A/s
+              Volts.of(20), // Use dynamic step of 20 A
               Seconds.of(5), // Use timeout of 5 seconds
               // Log state with SignalLogger class
               state -> SignalLogger.writeString("SysId_State", state.toString())),
@@ -304,8 +305,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private final SysIdRoutine sysIdRoutineSteerCurrent =
       new SysIdRoutine(
           new SysIdRoutine.Config(
-              Volts.of(10).per(Second), // Use ramp rate of 5 A/s
-              Volts.of(20), // Use dynamic step of 10 A
+              Volts.of(10).per(Second), // Use ramp rate of 10 A/s
+              Volts.of(20), // Use dynamic step of 20 A
               Seconds.of(5), // Use timeout of 5 seconds
               // Log state with SignalLogger class
               state -> SignalLogger.writeString("SysId_State", state.toString())),
@@ -320,7 +321,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   /*
    * SysId routine for characterizing rotation.
    * This is used to find PID gains for the FieldCentricFacingAngle HeadingController.
-   * See the documentation of SwerveRequest.SysIdSwerveRotation for info on importing the log to SysId.
+   * See the documentation of SwerveRequest.SysIdSwerveRotation for info on importing the log to
+   * SysId.
    */
   private final SysIdRoutine sysIdRoutineRotation =
       new SysIdRoutine(
@@ -353,6 +355,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
     this.autoThetaController.enableContinuousInput(-Math.PI, Math.PI);
 
+    // flip auto paths about the center of the field, which is the origin from 2027
+    FieldFlipping.configurePathLibraries();
     AutoBuilder.configure(
         this::getPose, // Robot pose supplier
         this::resetPose, // Method to reset odometry (will be called if your auto has a starting
@@ -420,11 +424,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Applies the specified robot-relative velocities to the drivetrain along with the specified feed
-   * forward forces.
+   * Applies the specified robot-relative velocities to the drivetrain, without feed forward forces.
    *
    * @param chassisVelocities the robot-relative velocities of the robot
-   * @param feedforwards the feed forward forces to apply
    */
   public void applyRobotVelocities(ChassisVelocities chassisVelocities) {
 
@@ -468,19 +470,23 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Zeroes the gyroscope. This sets the current rotation of the robot to zero degrees. This method
-   * is intended to be invoked only when the alignment between the robot's rotation and the gyro is
+   * Zeroes the gyroscope. This sets the current rotation of the robot to the direction that is away
+   * from the driver: 0° for a red alliance driver and 180° for a blue alliance driver, since the
+   * positive x axis of the field points toward the blue alliance wall (from 2027). This method is
+   * intended to be invoked only when the alignment between the robot's rotation and the gyro is
    * sufficiently different to make field-relative driving difficult. The robot needs to be
    * positioned facing away from the driver, ideally aligned to a field wall before this method is
    * invoked.
    */
   public void zeroGyroscope() {
     Pose2d pose = this.getPose();
-    Pose2d zeroedPose = new Pose2d(pose.getX(), pose.getY(), new Rotation2d());
+    Rotation2d awayFromDriver = isDriverForwardNegativeX() ? Rotation2d.PI : Rotation2d.ZERO;
+    Pose2d zeroedPose = new Pose2d(pose.getX(), pose.getY(), awayFromDriver);
 
     // the pose estimator's baseline is the integrated module positions; refer to resetPose
     this.odometry.resetPose(
-        Rotation2d.fromRadians(Units.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
+        Rotation2d.fromRadians(
+            UnitConversions.degreesToRadians(this.inputs.drivetrain.rawHeadingDeg)),
         this.odometryFilter.getIntegratedModulePositions(),
         zeroedPose);
   }
@@ -490,8 +496,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Returns the rotation of the robot. Zero degrees is facing away from the driver station; CCW is
-   * positive.
+   * Returns the rotation of the robot. Zero degrees is facing the blue alliance wall (from 2027,
+   * the positive x axis of the field points toward it); CCW is positive.
    *
    * @return the rotation of the robot
    */
@@ -520,8 +526,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   /**
    * Sets the rotation of the robot to the specified value. This method should only be invoked when
    * the rotation of the robot is known (e.g., at the start of an autonomous path). Usually, the
-   * resetPose method is used instead. Zero degrees is facing away from the driver station; CCW is
-   * positive.
+   * resetPose method is used instead. Zero degrees is facing the blue alliance wall (from 2027, the
+   * positive x axis of the field points toward it); CCW is positive.
    *
    * @param expectedYaw the rotation of the robot (in degrees)
    */
@@ -534,9 +540,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
   /**
    * Returns the pose of the robot (e.g., x and y position of the robot on the field and the robot's
-   * rotation). The origin of the field is always the blue origin (i.e., the positive x-axis points
-   * away from the blue alliance wall). Zero degrees is aligned to the positive x axis and increases
-   * in the CCW direction.
+   * rotation) in WPILib's field coordinate system (from 2027): the origin is the center of the
+   * field, and the positive x axis points toward the blue alliance wall. Zero degrees is aligned to
+   * the positive x axis and increases in the CCW direction.
    *
    * @return the pose of the robot
    */
@@ -558,10 +564,10 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
   /**
    * Sets the odometry of the robot to the specified pose. This method should only be invoked when
-   * the rotation of the robot is known (e.g., at the start of an autonomous path). The origin of
-   * the field is always the blue origin (i.e., the positive x-axis points away from the blue
-   * alliance wall). Zero degrees is aligned to the positive x axis and increases in the CCW
-   * direction.
+   * the rotation of the robot is known (e.g., at the start of an autonomous path). The pose is in
+   * WPILib's field coordinate system (from 2027): the origin is the center of the field, and the
+   * positive x axis points toward the blue alliance wall. Zero degrees is aligned to the positive x
+   * axis and increases in the CCW direction.
    *
    * @param pose the specified pose to which is set the odometry
    */
@@ -598,10 +604,12 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * rotational directions. The velocities may be specified from either the robot's frame of
    * reference or the field's frame of reference. In the robot's frame of reference, the positive x
    * direction is forward; the positive y direction, left; position rotation, CCW. In the field
-   * frame of reference, the positive x direction is away from the blue alliance wall and the
-   * positive y direction is to a blue alliance driver's left. This method accounts for the fact
-   * that the origin of the field is always the corner to the right of the blue alliance driver
-   * station. A positive rotational velocity always rotates the robot in the CCW direction.
+   * frame of reference, the velocities are relative to the driver: the positive x direction is away
+   * from the driver's alliance wall and the positive y direction is to the driver's left. This
+   * method accounts for the fact that, in WPILib's field coordinate system (from 2027), the
+   * positive x axis points toward the blue alliance wall; so, a blue alliance driver's "forward" is
+   * the negative x direction. A positive rotational velocity always rotates the robot in the CCW
+   * direction.
    *
    * <p>If the translation or rotation slow mode features are enabled, the corresponding velocities
    * will be scaled to enable finer control.
@@ -613,7 +621,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * @param yVelocityMPS the desired velocity in the y direction (m/s)
    * @param rotationalVelocityRadiansPerSecond the desired rotational velocity (rad/s)
    * @param isOpenLoop true for open-loop control; false for closed-loop control
-   * @param isFieldRelative true to for field-relative motion; false, for robot-relative
+   * @param isFieldRelative true for field-relative motion; false, for robot-relative
    */
   public void drive(
       double xVelocityMPS,
@@ -680,11 +688,11 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     }
 
     if (isFieldRelative) {
-      // the origin of the field is always the corner to the right of the blue alliance driver
-      // station. As a result, "forward" from a field-relative perspective when on the red
-      // alliance, is in the negative x direction. Similarly, "left" from a field-relative
-      // perspective when on the red alliance is in the negative y direction.
-      if (Field2d.getInstance().getAlliance() != Alliance.BLUE) {
+      // the positive x axis of the field points toward the blue alliance wall (from 2027). As a
+      // result, "forward" from a field-relative perspective when on the blue alliance, is in the
+      // negative x direction. Similarly, "left" from a field-relative perspective when on the blue
+      // alliance is in the negative y direction.
+      if (isDriverForwardNegativeX()) {
         xVelocityMPS = xVelocityMPS * -1;
         yVelocityMPS = yVelocityMPS * -1;
       }
@@ -699,10 +707,12 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   /**
    * Controls the drivetrain to move the robot with the desired velocities in the x and y
    * directions, while keeping the robot aligned to the specified target rotation. The velocities
-   * must be specified from the field's frame of reference as field relative mode is assumed. In the
-   * field frame of reference, the origin of the field is always the blue origin (i.e., the positive
-   * x-axis points away from the blue alliance wall). Zero degrees is aligned to the positive x axis
-   * and increases in the CCW direction.
+   * must be specified from the field's frame of reference as field relative mode is assumed. As for
+   * drive, the velocities are relative to the driver: the positive x direction is away from the
+   * driver's alliance wall and the positive y direction is to the driver's left. The target
+   * direction is in WPILib's field coordinate system (from 2027): the positive x axis points toward
+   * the blue alliance wall. Zero degrees is aligned to the positive x axis and increases in the CCW
+   * direction.
    *
    * <p>If the translation slow mode feature is enabled, the corresponding velocities will be scaled
    * to enable finer control.
@@ -737,7 +747,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
       }
     }
 
-    if (Field2d.getInstance().getAlliance() != Alliance.BLUE) {
+    // a blue alliance driver's "forward" is the negative x direction; refer to drive
+    if (isDriverForwardNegativeX()) {
       xVelocityMPS = xVelocityMPS * -1;
       yVelocityMPS = yVelocityMPS * -1;
     }
@@ -1171,7 +1182,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * @return true if field relative mode is enabled
    */
   public boolean getFieldRelative() {
-    return isFieldRelative;
+    return fieldRelativeEnabled;
   }
 
   /**
@@ -1179,7 +1190,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * robot in the frame of reference of the field.
    */
   public void enableFieldRelative() {
-    this.isFieldRelative = true;
+    this.fieldRelativeEnabled = true;
   }
 
   /**
@@ -1187,7 +1198,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * robot in the frame of reference of the robot.
    */
   public void disableFieldRelative() {
-    this.isFieldRelative = false;
+    this.fieldRelativeEnabled = false;
   }
 
   /**
@@ -1283,6 +1294,18 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
+   * Returns true if the driver's "forward" (away from their alliance wall) is the field's negative
+   * x direction, which is the case for a blue alliance driver: from 2027, the positive x axis of
+   * the field points toward the blue alliance wall. Velocities and directions relative to the
+   * driver are then turned 180° to be relative to the field (refer to drive).
+   *
+   * @return true if the driver's "forward" is the field's negative x direction
+   */
+  public boolean isDriverForwardNegativeX() {
+    return Field2d.getInstance().getAlliance() == Alliance.BLUE;
+  }
+
+  /**
    * If the robot is enabled and brake mode is not enabled, enable it. If the robot is disabled, has
    * stopped moving for the specified period of time, and brake mode is enabled; disable it.
    */
@@ -1294,7 +1317,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
       }
       brakeModeTimer.restart();
 
-    } else if (!RobotBase.isEnabled()) {
+    } else {
       boolean stillMoving = false;
       double velocityLimit = RobotConfig.getInstance().getRobotMaxCoastVelocityMPS();
       if (Math.abs(this.inputs.drivetrain.measuredChassisVelocities.vx) > velocityLimit
@@ -1303,7 +1326,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         brakeModeTimer.restart();
       }
 
-      if (brakeMode && !stillMoving && brakeModeTimer.hasElapsed(BREAK_MODE_DELAY_SEC)) {
+      if (brakeMode && !stillMoving && brakeModeTimer.hasElapsed(BRAKE_MODE_DELAY_SEC)) {
         brakeMode = false;
         setBrakeMode(false, false);
       }
@@ -1406,32 +1429,51 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     return this.driveToPoseCanceled;
   }
 
+  /**
+   * Returns true if the robot is tilted (i.e., its roll or pitch is more than TILT_THRESHOLD_DEG).
+   *
+   * @return true if the robot is tilted
+   */
   public boolean isTilted() {
-    boolean isTilted =
-        this.inputs.drivetrain.rollDeg > TILT_THRESHOLD_DEG
-            || this.inputs.drivetrain.rollDeg < -TILT_THRESHOLD_DEG
-            || this.inputs.drivetrain.pitchDeg > TILT_THRESHOLD_DEG
-            || this.inputs.drivetrain.pitchDeg < -TILT_THRESHOLD_DEG;
-    if (isTilted) {
-      LEDs.getInstance().requestState(LEDs.States.UNTILTING_ROBOT);
-    }
-
-    return isTilted;
+    return Math.abs(this.inputs.drivetrain.rollDeg) > TILT_THRESHOLD_DEG
+        || Math.abs(this.inputs.drivetrain.pitchDeg) > TILT_THRESHOLD_DEG;
   }
 
+  /**
+   * Drives the robot downhill, relative to the robot, to bring a tilted robot back onto the floor,
+   * and shows on the LEDs that the robot is untilting.
+   */
   public void untilt() {
-    double rollRad = Units.degreesToRadians(this.inputs.drivetrain.rollDeg);
-    double pitchRad = Units.degreesToRadians(this.inputs.drivetrain.pitchDeg);
+    LEDs.getInstance().requestState(LEDs.States.UNTILTING_ROBOT);
 
-    double gravityX =
-        (9.8 * Math.cos(pitchRad) * Math.cos(rollRad) * Math.sin(pitchRad) * Math.cos(pitchRad));
-    double gravityY = (-9.8 * Math.cos(pitchRad) * Math.cos(rollRad) * Math.sin(rollRad));
+    Rotation2d downhill =
+        getDownhillDirection(this.inputs.drivetrain.rollDeg, this.inputs.drivetrain.pitchDeg);
+    this.drive(
+        UNTILT_VELOCITY_MPS * downhill.getCos(),
+        UNTILT_VELOCITY_MPS * downhill.getSin(),
+        0.0,
+        false,
+        false);
+  }
 
-    double heading = Math.atan2(gravityY, gravityX);
-    double xVelocity = UNTILT_VELOCITY_MPS * (Math.cos(heading));
-    double yVelocity = UNTILT_VELOCITY_MPS * (Math.sin(heading));
-
-    this.drive(xVelocity, yVelocity, 0.0, false, false);
+  /**
+   * Returns the direction, relative to the robot, that is downhill for a robot tilted by the
+   * specified roll and pitch: the direction of gravity projected onto the robot's x-y plane.
+   *
+   * <p>The roll and pitch are the gyro's Euler angles, which rotate the robot by its yaw, then its
+   * pitch, then its roll (as WPILib's Rotation3d does). Rotating gravity, (0, 0, -g), from the
+   * field's frame into the robot's frame gives (g sin(pitch), -g sin(roll) cos(pitch), -g cos(roll)
+   * cos(pitch)); the yaw doesn't matter, since it rotates about gravity.
+   *
+   * @param rollDeg the robot's roll (degrees)
+   * @param pitchDeg the robot's pitch (degrees)
+   * @return the downhill direction, relative to the robot
+   */
+  static Rotation2d getDownhillDirection(double rollDeg, double pitchDeg) {
+    double rollRad = UnitConversions.degreesToRadians(rollDeg);
+    double pitchRad = UnitConversions.degreesToRadians(pitchDeg);
+    return Rotation2d.fromRadians(
+        Math.atan2(-Math.sin(rollRad) * Math.cos(pitchRad), Math.sin(pitchRad)));
   }
 
   // method to convert swerve module number to location
@@ -1543,101 +1585,99 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         yVelocityMPS = 1.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = 1.0;
-        angleTargetRot = Units.degreesToRotations(90.0);
+        angleTargetRot = UnitConversions.degreesToRotations(90.0);
         break;
       case RIGHT:
         xVelocityMPS = 0.0;
         yVelocityMPS = -1.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = -1.0;
-        angleTargetRot = Units.degreesToRotations(90.0);
+        angleTargetRot = UnitConversions.degreesToRotations(90.0);
         break;
       case FORWARD:
         xVelocityMPS = 1.0;
         yVelocityMPS = 0.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = 1.0;
-        angleTargetRot = Units.degreesToRotations(0.0);
+        angleTargetRot = UnitConversions.degreesToRotations(0.0);
         break;
       case BACKWARD:
         xVelocityMPS = -1.0;
         yVelocityMPS = 0.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = -1.0;
-        angleTargetRot = Units.degreesToRotations(0.0);
+        angleTargetRot = UnitConversions.degreesToRotations(0.0);
         break;
       case CLOCKWISE:
         return Commands.parallel(
                 Commands.run(() -> this.drive(0.0, 0.0, -Math.PI, false, false), this),
                 Commands.waitSeconds(1)
                     .andThen(
-                        Commands.runOnce(
-                            () -> {
-                              checkSwerveModule(
-                                  0,
-                                  Units.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  1,
-                                  Units.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  2,
-                                  Units.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  3,
-                                  Units.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                            })))
+                        Commands.runOnce(() -> {
+                          checkSwerveModule(
+                              0,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              1,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              2,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              3,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                        })))
             .withTimeout(1);
       case COUNTERCLOCKWISE:
         return Commands.parallel(
                 Commands.run(() -> this.drive(0.0, 0.0, Math.PI, false, false), this),
                 Commands.waitSeconds(1)
                     .andThen(
-                        Commands.runOnce(
-                            () -> {
-                              checkSwerveModule(
-                                  0,
-                                  Units.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  1,
-                                  Units.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  2,
-                                  Units.degreesToRotations(45.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                              checkSwerveModule(
-                                  3,
-                                  Units.degreesToRotations(135.0),
-                                  SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                  -0.38 * Math.PI,
-                                  SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                            })))
+                        Commands.runOnce(() -> {
+                          checkSwerveModule(
+                              0,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              1,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              2,
+                              UnitConversions.degreesToRotations(45.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                          checkSwerveModule(
+                              3,
+                              UnitConversions.degreesToRotations(135.0),
+                              SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                              -0.38 * Math.PI,
+                              SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                        })))
             .withTimeout(1);
       default:
         xVelocityMPS = 0.0;
         yVelocityMPS = 0.0;
         rotationalVelocityRadiansPerSecond = 0.0;
         velocityTargetMPS = 0.0;
-        angleTargetRot = Units.degreesToRotations(0.0);
+        angleTargetRot = UnitConversions.degreesToRotations(0.0);
         break;
     }
 
@@ -1653,17 +1693,16 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                 this),
             Commands.waitSeconds(1)
                 .andThen(
-                    Commands.runOnce(
-                        () -> {
-                          for (int i = 0; i < this.inputs.swerve.length; i++) {
-                            checkSwerveModule(
-                                i,
-                                angleTargetRot,
-                                SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
-                                velocityTargetMPS,
-                                SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
-                          }
-                        })))
+                    Commands.runOnce(() -> {
+                      for (int i = 0; i < this.inputs.swerve.length; i++) {
+                        checkSwerveModule(
+                            i,
+                            angleTargetRot,
+                            SYSTEM_TEST_ANGLE_TOLERANCE_ROT,
+                            velocityTargetMPS,
+                            SYSTEM_TEST_VELOCITY_TOLERANCE_MPS);
+                      }
+                    })))
         .withTimeout(2);
   }
 

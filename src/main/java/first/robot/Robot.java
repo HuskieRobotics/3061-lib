@@ -5,20 +5,17 @@
 package first.robot;
 
 import bline.commands.FollowPathV2;
-import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.SignalLogger;
 import com.ctre.phoenix6.StatusCode;
 import com.pathplanner.lib.util.PathPlannerLogging;
-import first.lib.Phoenix6Util;
-import first.lib.RobotConfig;
 import first.lib.leds.LEDs;
+import first.lib.phoenix6.Phoenix6Util;
 import first.lib.util.LoggedTracer;
 import first.lib.util.LoopBenchmark;
 import first.lib.util.OpModeCommands;
 import first.lib.util.SystemTimeValidReader;
 import first.robot.Constants.Mode;
 import first.robot.commands.AutonomousCommandsFactory;
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -30,9 +27,7 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
-import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.IterativeRobotBase;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
@@ -43,7 +38,6 @@ import org.wpilib.simulation.DriverStationSim;
 import org.wpilib.system.Filesystem;
 import org.wpilib.system.RobotController;
 import org.wpilib.system.Timer;
-import org.wpilib.system.Watchdog;
 import org.wpilib.util.Alert;
 
 @java.lang.SuppressWarnings({"java:S1192", "java:S106"})
@@ -55,28 +49,32 @@ import org.wpilib.util.Alert;
 public class Robot extends LoggedRobot {
   private static final double LOW_BATTERY_VOLTAGE = 10.0;
   private static final double LOW_BATTERY_DISABLED_TIME = 1.5;
-  private static final double CAN_ERROR_TIME_THRESHOLD = 0.5; // Seconds to disable alert
-  private static final double CANIVORE_ERROR_TIME_THRESHOLD = 0.5;
+
+  // A loop overrun is warned of on the console only when the loop takes this long (ten loops),
+  // rather than AdvantageKit's default of four; LoggedTracer and AdvantageKit's
+  // LoggedRobot/FullCycleMS log every loop's time (refer to docs/performance.md), and printing
+  // where the time went adds work when the loop is already slow
+  private static final double LOOP_OVERRUN_WARNING_SECS = 0.2;
+
+  // On the robot, CTRE's signal logger writes its hoot files to this folder, and AdvantageKit
+  // copies them into its log as they are written, so that each log has everything; refer to
+  // https://docs.advantagekit.org/features/built-in-logging/vendor-log-capture
+  private static final String VENDOR_LOG_DIRECTORY = "/home/systemcore/logs/";
 
   private RobotContainer robotContainer;
   private Command autonomousCommand;
   private double autoStart;
   private boolean autoMessagePrinted;
-  private CANBus canivoreBus;
   private long teleopOpModeId;
 
   private final Timer disabledTimer = new Timer();
-  private final Timer canInitialErrorTimer = new Timer();
-  private final Timer canivoreErrorTimer = new Timer();
 
   private final Alert signalLogErrorAlert =
-      new Alert("signalLogError", "SignalLog error detected: setPath failed.", Alert.Level.HIGH);
-
-  private final Alert canivoreErrorAlert =
       new Alert(
-          "CANivoreError",
-          "CANivore error detected, robot may not be controllable.",
+          "signalLogError",
+          "SignalLogger error detected: setting its path or starting it failed.",
           Alert.Level.HIGH);
+
   private final Alert logReceiverQueueAlert =
       new Alert(
           "logReceiverQueueError",
@@ -95,6 +93,11 @@ public class Robot extends LoggedRobot {
 
   /** Create a new Robot. */
   public Robot() {
+    // first, since setting the timeout also starts timing: LoggedRobot started it at its default,
+    // which constructing the robot would exceed
+    setLoopOverrunWarningTimeout(LOOP_OVERRUN_WARNING_SECS);
+    CommandScheduler.getInstance().setPeriod(LOOP_OVERRUN_WARNING_SECS);
+
     // start code loading LED animation
     LEDs.getInstance();
 
@@ -122,9 +125,10 @@ public class Robot extends LoggedRobot {
     // Set up data receivers & replay source
     switch (Constants.getMode()) {
       case REAL:
-        // Running on a real robot, log to a USB stick ("/U/logs")
-        Logger.addDataReceiver(new WPILOGWriter("/media/sda1"));
+        // Running on a real robot, log to a USB stick ("/U/logs"), with XZ compression
+        Logger.addDataReceiver(new WPILOGWriter());
         Logger.addDataReceiver(new NT4Publisher());
+        Logger.setVendorLogDirectory(VENDOR_LOG_DIRECTORY);
         break;
 
       case SIM:
@@ -138,7 +142,9 @@ public class Robot extends LoggedRobot {
         setUseTiming(false); // Run as fast as possible
         String logPath = LogFileUtil.findReplayLog();
         Logger.setReplaySource(new WPILOGReader(logPath));
-        Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
+        // write the replayed log without compression, whether or not the original was compressed
+        Logger.addDataReceiver(
+            new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")).withNoCompression());
         break;
     }
 
@@ -184,11 +190,10 @@ public class Robot extends LoggedRobot {
         pose -> Logger.recordOutput("PathFollowing/currentPose", pose));
 
     // Logging callback for target robot pose
-    PathPlannerLogging.setLogTargetPoseCallback(
-        pose -> {
-          Logger.recordOutput("PathFollowing/targetPose", pose);
-          robotContainer.setPathFollowingTargetPose(pose);
-        });
+    PathPlannerLogging.setLogTargetPoseCallback(pose -> {
+      Logger.recordOutput("PathFollowing/targetPose", pose);
+      robotContainer.setPathFollowingTargetPose(pose);
+    });
     // Logging callback for the active path, this is sent as a list of poses
     PathPlannerLogging.setLogActivePathCallback(
         poses -> Logger.recordOutput("PathFollowing/activePath", poses.toArray(new Pose2d[0])));
@@ -201,25 +206,16 @@ public class Robot extends LoggedRobot {
         p -> Logger.recordOutput(p.getFirst(), p.getSecond()));
 
     // Start timers
-    canInitialErrorTimer.restart();
-    canivoreErrorTimer.restart();
     disabledTimer.restart();
 
-    // adjust loop overrun warning timeout
-    try {
-      Field watchdogField = IterativeRobotBase.class.getDeclaredField("m_watchdog");
-      watchdogField.setAccessible(true);
-      Watchdog watchdog = (Watchdog) watchdogField.get(this);
-      watchdog.setTimeout(0.2);
-    } catch (Exception e) {
-      DriverStationErrors.reportWarning("Failed to disable loop overrun warnings", false);
-    }
-
-    CommandScheduler.getInstance().setPeriod(0.2);
-
-    if (Constants.getMode() == Mode.REAL) {
-      StatusCode status = SignalLogger.setPath("/media/sda1");
-      if (status != StatusCode.OK) {
+    // Start CTRE's signal logger, which must start after the AdvantageKit logger. In simulation, it
+    // writes to its default folder. SysId routines for Phoenix devices need its hoot files.
+    if (Constants.getMode() != Mode.REPLAY) {
+      if (Constants.getMode() == Mode.REAL
+          && SignalLogger.setPath(VENDOR_LOG_DIRECTORY) != StatusCode.OK) {
+        signalLogErrorAlert.set(true);
+      }
+      if (SignalLogger.start() != StatusCode.OK) {
         signalLogErrorAlert.set(true);
       }
     }
@@ -238,9 +234,6 @@ public class Robot extends LoggedRobot {
     // is selected. Then, show all the opmodes on the Driver Station.
     teleopOpModeId = RobotState.addOpMode(RobotMode.TELEOPERATED, "Teleop");
     RobotState.publishOpModes();
-
-    // create the CANivore bus object
-    this.canivoreBus = RobotConfig.getInstance().getCANBus();
 
     // Due to the nature of how Java works, the first run of a path following command could have a
     // significantly higher delay compared with subsequent runs, as all the classes involved will
@@ -275,23 +268,6 @@ public class Robot extends LoggedRobot {
 
     logReceiverQueueAlert.set(Logger.getReceiverQueueFault());
 
-    // Log CANivore status
-    if (Constants.getMode() == Mode.REAL) {
-      var canivoreStatus = this.canivoreBus.getStatus();
-      Logger.recordOutput("CANivoreStatus/Status", canivoreStatus.Status.getName());
-      Logger.recordOutput("CANivoreStatus/Utilization", canivoreStatus.BusUtilization);
-      Logger.recordOutput("CANivoreStatus/OffCount", canivoreStatus.BusOffCount);
-      Logger.recordOutput("CANivoreStatus/TxFullCount", canivoreStatus.TxFullCount);
-      Logger.recordOutput("CANivoreStatus/ReceiveErrorCount", canivoreStatus.REC);
-      Logger.recordOutput("CANivoreStatus/TransmitErrorCount", canivoreStatus.TEC);
-      if (!canivoreStatus.Status.isOK() || canivoreStatus.REC > 0 || canivoreStatus.TEC > 0) {
-        canivoreErrorTimer.restart();
-      }
-      canivoreErrorAlert.set(
-          !canivoreErrorTimer.hasElapsed(CANIVORE_ERROR_TIME_THRESHOLD)
-              && canInitialErrorTimer.hasElapsed(CAN_ERROR_TIME_THRESHOLD));
-    }
-
     // Update low battery alert
     if (RobotBase.isEnabled()) {
       disabledTimer.reset();
@@ -325,7 +301,7 @@ public class Robot extends LoggedRobot {
 
   /** This method is invoked once, when the robot program starts in simulation. */
   @Override
-  public void simulationInit() {
+  public void simulationStart() {
     // replaying a log takes the pose and the Driver Station's state from the log
     if (Constants.getMode() != Constants.Mode.SIM) {
       return;
@@ -373,7 +349,7 @@ public class Robot extends LoggedRobot {
    * command selected by your {@link RobotContainer} class.
    */
   @Override
-  public void autonomousInit() {
+  public void autonomousStart() {
     // check if the alliance color has changed based on the FMS data; the current alliance color is
     // not guaranteed to be correct until the start of autonomous
     robotContainer.checkAllianceColor();
@@ -387,12 +363,12 @@ public class Robot extends LoggedRobot {
       CommandScheduler.getInstance().schedule(autonomousCommand);
     }
 
-    robotContainer.autonomousInit();
+    robotContainer.autonomousStart();
   }
 
   /** This method is invoked at the start of the teleop period. */
   @Override
-  public void teleopInit() {
+  public void teleopStart() {
     /*
      * This makes sure that the autonomous stops running when teleop starts running. If you want the
      * autonomous to continue until interrupted by another command, remove this line or comment it
@@ -402,7 +378,7 @@ public class Robot extends LoggedRobot {
       autonomousCommand.cancel();
     }
 
-    robotContainer.teleopInit();
+    robotContainer.teleopStart();
   }
 
   /**
@@ -412,7 +388,7 @@ public class Robot extends LoggedRobot {
    * enable again. SysId routines aren't scheduled here; they run while their buttons are held.
    */
   @Override
-  public void utilityInit() {
+  public void utilityStart() {
     Command routine = OpModeCommands.getSelected(RobotMode.UTILITY);
     if (routine != null) {
       CommandScheduler.getInstance().schedule(routine);

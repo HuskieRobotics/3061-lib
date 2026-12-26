@@ -3,12 +3,10 @@ package first.robot.commands;
 import static org.wpilib.units.Units.*;
 
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
-import first.robot.Field2d;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
-import org.wpilib.driverstation.Alliance;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Transform2d;
@@ -28,11 +26,11 @@ import org.wpilib.system.Timer;
  * <p>Requires: the Drivetrain subsystem
  *
  * <p>Finished When one of the following is true: it is specified that this command finishes when
- * the the robot is at the target pose and the robot is at the target pose (within the specified
- * tolerances), when the timeout occurs, when it is determined that the robot cannot reach the
- * target pose, or when the move-to-pose feature is disabled on the drivetrain subsystem.
+ * the robot is at the target pose and the robot is at the target pose (within the specified
+ * tolerances), when the timeout occurs, or when it is determined that the robot cannot reach the
+ * target pose.
  *
- * <p>At End: stops the drivetrain, disables acceleration limiting
+ * <p>At End: stops the drivetrain
  */
 public class DriveToPose extends Command {
   private final SwerveDrivetrain drivetrain;
@@ -111,10 +109,9 @@ public class DriveToPose extends Command {
   }
 
   /**
-   * This method is invoked once when this command is scheduled. It enables acceleration limiting on
-   * the drivetrain subsystem, initializes the timer, and sets the firstRun flag to true. This
-   * operations need to occur in this method and not in the constructor as this command may be
-   * scheduled multiple times.
+   * This method is invoked once when this command is scheduled. It initializes the timer and sets
+   * the firstRun flag to true. These operations need to occur in this method and not in the
+   * constructor as this command may be scheduled multiple times.
    */
   @Override
   public void initialize() {
@@ -155,13 +152,15 @@ public class DriveToPose extends Command {
             this.poseDifferenceInTargetFrame.getRotation());
 
     if (firstRun) {
-      // reset the profiled PID controllers on the first run
+      // reset the profiled PID controllers on the first run, from the robot's current velocity;
+      // the velocities are robot-relative, so rotate them by the robot's heading into the field's
+      // frame, and then by the inverse of the target's heading into the target's frame
       ChassisVelocities currentVelocities = drivetrain.getRobotRelativeVelocities();
       Translation2d velocitiesInTargetFrame =
           new Translation2d(currentVelocities.vx, currentVelocities.vy)
-              .rotateBy(targetPose.getRotation().unaryMinus());
+              .rotateBy(currentPose.getRotation().minus(targetPose.getRotation()));
 
-      Logger.recordOutput("/DriveToPose/Velocities (target frame)", velocitiesInTargetFrame);
+      Logger.recordOutput("DriveToPose/Velocities (target frame)", velocitiesInTargetFrame);
 
       xController.reset(this.poseDifferenceInTargetFrame.getX(), velocitiesInTargetFrame.getX());
       yController.reset(this.poseDifferenceInTargetFrame.getY(), velocitiesInTargetFrame.getY());
@@ -185,8 +184,10 @@ public class DriveToPose extends Command {
     Translation2d fieldRelativeVelocities =
         velocitiesInTargetFrame.rotateBy(targetPose.getRotation());
 
-    // account for which side of the field the driver station is on
-    int allianceMultiplier = Field2d.getInstance().getAlliance() == Alliance.BLUE ? 1 : -1;
+    // account for which side of the field the driver station is on: drive treats field-relative
+    // velocities as relative to the driver, whose "forward" may be the field's negative x direction
+    // (refer to SwerveDrivetrain.isDriverForwardNegativeX); so, undo the drivetrain's flip
+    int allianceMultiplier = drivetrain.isDriverForwardNegativeX() ? -1 : 1;
 
     drivetrain.drive(
         allianceMultiplier * fieldRelativeVelocities.getX(),
@@ -250,7 +251,7 @@ public class DriveToPose extends Command {
 
   /**
    * This method will be invoked when this command finishes or is interrupted. It stops the motion
-   * of the drivetrain and disables acceleration limiting.
+   * of the drivetrain.
    *
    * @param interrupted true if the command was interrupted by another command being scheduled
    */

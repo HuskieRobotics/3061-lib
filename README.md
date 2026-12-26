@@ -1,11 +1,11 @@
 # 3061-lib </br>
 
-Huskie Robotics, FRC Team 3061's, starter project and library focused on a swerve-based drivetrain. Supports Swerve Drive Specialties (SDS) MK4/MK4i/MK4n/MK5n swerve modules using devices from Cross the Road Electronics (CTRE): 2 Falcon 500 / Kraken motors and a CTRE CANCoder, a CTRE Pigeon Gyro along with REV Robotics power distribution hub and pneumatics hub. While, due to the hardware abstraction layer, this code can be adapted to other motor controllers, encoders, and gyros as well as different swerve module designs, only CTRE devices and SDS swerve modules are supported "out of the box."
+Huskie Robotics, FRC Team 3061's, starter project and library focused on a swerve-based drivetrain. Supports Swerve Drive Specialties (SDS) MK4/MK4i/MK4n/MK5n swerve modules using devices from Cross the Road Electronics (CTRE): 2 Falcon 500 / Kraken motors and a CTRE CANCoder, and a CTRE Pigeon Gyro. While, due to the hardware abstraction layer, this code can be adapted to other motor controllers, encoders, and gyros as well as different swerve module designs, only CTRE devices and SDS swerve modules are supported "out of the box."
 
 **Is 3061-lib a Good Fit for Your Team?**
 ----
 * If you just want to get your new serve drive up and running, there are less complicated options. For example, if you are using all CTRE hardware, you should use their [Swerve Project Generator](https://pro.docs.ctr-electronics.com/en/latest/docs/tuner/tuner-swerve/index.html).
-* While 3061-lib has the potential to support Rev motors and sensors, that requires some work on your part. You may find AdvantageKit's [Swerve Drive Projects](https://docs.advantagekit.org/getting-started/template-projects/spark-swerve-template) more helpful.
+* While 3061-lib has the potential to support REV motors and sensors, that requires some work on your part, starting with adding REV's library (REVLib), which 3061-lib doesn't include. You may find AdvantageKit's [Swerve Drive Projects](https://docs.advantagekit.org/getting-started/template-projects/spark-swerve-template) more helpful.
 * If your team is interested in incorporating the following features, 3061-lib may be a good fit for your team.
 
 **Is Your Team Using 3061-lib?**
@@ -17,18 +17,32 @@ Huskie Robotics, FRC Team 3061's, starter project and library focused on a swerv
 ----
 * git must be installed as the GVersion plugin depends upon it
 * [CTRE's Phoenix 6](https://store.ctr-electronics.com/software/) (both free and licensed options are supported)
-* [RevLib](https://docs.revrobotics.com/sparkmax/software-resources/spark-max-api-information)
 * [AdvantageKit](https://github.com/Mechanical-Advantage/AdvantageKit/blob/main/README.md)
 * [PathPlanner](https://github.com/mjansen4857/pathplanner)
 * [PhotonLib](https://photonvision.org)
 
+**Setting up VS Code**
+----
+This project recommends several VS Code extensions (listed in `.vscode/extensions.json`):
+* [Spotless Gradle](https://marketplace.visualstudio.com/items?itemName=richardwillis.vscode-spotless-gradle): formats Java and JSON files when they are saved
+* [SonarQube for IDE](https://marketplace.visualstudio.com/items?itemName=SonarSource.sonarlint-vscode): highlights bugs and code smells as you type
+* [Code Spell Checker](https://marketplace.visualstudio.com/items?itemName=streetsidesoftware.code-spell-checker): flags misspelled words in code and comments
+* [Git Config User Profiles](https://marketplace.visualstudio.com/items?itemName=onlyutkarsh.git-config-user-profiles): switches the git name and email used for commits, which is helpful on shared laptops
+
+WPILib's VS Code turns off the prompt to install recommended extensions, and each year's WPILib installs its own copy of VS Code with its own extensions. So, after installing a new year's WPILib, install the recommended extensions again:
+1. Open this project's folder in WPILib VS Code.
+2. Open the Extensions view (⇧⌘X on macOS; Ctrl+Shift+X on Windows).
+3. Type `@recommended` in the search box.
+4. Under **Workspace Recommendations**, click the cloud icon (Install Workspace Recommended Extensions) to install all of them.
+
 **Features**
 ----
-* Multiple robots with different configurations. This is useful for supporting multiple physical robots with the same code base (e.g., a practice bot and a competition bot). It is also useful when testing an independent mechanism (use the PracticeBoard configuration) or when testing and tuning vision (use the VisionTestPlatform configuration).
+* Multiple robots with different configurations. This is useful for supporting multiple physical robots with the same code base (e.g., a practice bot and a competition bot). It is also useful when testing an independent mechanism (use the PracticeBoard configuration) or when testing and tuning vision (use the NorthstarTestPlatform configuration).
 * Logging and replay via [AdvantageKit](https://github.com/Mechanical-Advantage/AdvantageKit/blob/main/README.md). While 3061-lib leverages CTRE's SwerveDrivetrain class, which sits below the AdvantageKit hardware abstraction layer, it has an additional pose estimator that receives updates from the SwerveDrivetrain class while residing above the hardware abstraction layer. This enables replay and tuning of poses. Import the AdvantageScope.json layout file saved at the root of this project in AdvantageScope for a layout that demonstrates visualization of much that is logged.
 * Vision subsystem supporting multiple Photonvision-based cameras to update pose estimation.
+* WPILib's field coordinate system from 2027: the origin is the center of the field, and the positive x axis points toward the blue alliance wall. So, a blue alliance driver's "forward" is the negative x direction. Auto paths and field zones are defined for the blue alliance and flipped about the center of the field for the red alliance. The auto paths in `src/main/deploy` were converted from the 2026 coordinate system; until PathPlanner and BLine support the new one, their editors show these paths in the wrong place.
 * Move-to-pose command that generates on-the-fly paths using a field model defined by a set of regions and transition points between regions.
-* CAN FD (CANivore) to reduce CAN bus utilization
+* CAN FD to reduce CAN bus utilization: the swerve drivetrain is on SystemCore's CAN_S2 port at CAN FD speed by default (override `RobotConfig.getSwerveCANBus` to use a CANivore)
 * Monitoring and reporting of hardware faults
 * Integrated system tests
 * SysId routines, which can be selected with the SysID Chooser and executed with the specified button combinations (refer to FullOperatorConsoleOI.java).
@@ -121,6 +135,6 @@ To add an additional robot, create a new subclass of ```RobotConfig``` (you can 
 ----
 * MK4/MK4i code initially from Team 364's [BaseFalconSwerve](https://github.com/Team364/BaseFalconSwerve)
 * general AdvantageKit logging code, AdvantageKit-enabled Gyro classes, swerve module simulation, and drive characterization initially from Mechanical Advantage's [SwerveDevelopment](https://github.com/Mechanical-Advantage/SwerveDevelopment)
-* AdvantageKit-enabled pneumatics classes initially from Mechanical Advantage's 2022 [robot code](https://github.com/Mechanical-Advantage/RobotCode2022)
 * AdvantageKit-enabled framework code and LED class initially from Mechanical Advantage's 2023 [robot code](https://github.com/Mechanical-Advantage/RobotCode2023)
 * FaultReporter (originally AdvancedSubsystem), SubsystemFault, SelfChecking classes initially from [Ranger Robotics](https://github.com/3015RangerRobotics/2023Public)
+* TimeSyncServer ported to Java from PhotonVision's [time sync server for Python](https://github.com/PhotonVision/photonvision/blob/main/photon-lib/py/photonlibpy/timesync/time_sync_server.py) (MIT license)

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.HAL;
@@ -141,7 +142,7 @@ class VisionIONorthstarTest {
     assertTrue(HAL.initialize());
     RobotOdometry.setInstance(odometry);
     SimHooks.pauseTiming();
-    DriverStationBackend.observeUserProgramStarting();
+    RobotState.observeUserProgramStarting();
   }
 
   @Test
@@ -224,9 +225,9 @@ class VisionIONorthstarTest {
     setEnabled(true);
     TestNorthstar camera = new TestNorthstar();
 
-    // neither solution's error is less than AMBIGUITY_THRESHOLD times the other's
+    // neither solution's error is less than SINGLE_TAG_SOLUTION_ERROR_RATIO times the other's
     double error0 = 0.2;
-    double error1 = error0 / VisionConstants.AMBIGUITY_THRESHOLD - 0.01;
+    double error1 = error0 / VisionConstants.SINGLE_TAG_SOLUTION_ERROR_RATIO - 0.01;
     camera.publish(Timer.getTimestamp(), singleTagFrame(SOLUTION_0, error0, SOLUTION_1, error1));
 
     assertEquals(0, update(camera).poseObservations.length);

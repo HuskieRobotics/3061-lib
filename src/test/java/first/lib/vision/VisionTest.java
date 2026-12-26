@@ -21,6 +21,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.HAL;
@@ -133,8 +134,11 @@ class VisionTest {
     }
   }
 
-  /** A camera that reports the observations that the test gives it. */
-  private static class FakeCamera implements VisionIO {
+  /**
+   * A camera that reports the observations that the test gives it. Its other methods are the
+   * generated blank IO's no-ops.
+   */
+  private static class FakeCamera extends VisionIOBlank {
     private final List<PoseObservation> observations = new ArrayList<>();
 
     @Override
@@ -154,7 +158,7 @@ class VisionTest {
     assertTrue(HAL.initialize());
     new TestRobotConfig();
     RobotOdometry.setInstance(odometry);
-    DriverStationBackend.observeUserProgramStarting();
+    RobotState.observeUserProgramStarting();
     SimHooks.pauseTiming();
     // start well after time zero, so that no observation is from before the robot started
     SimHooks.stepTiming(5.0);
@@ -206,12 +210,17 @@ class VisionTest {
 
   @Test
   void aPoseOffTheFieldIsRejected() {
-    // a little past the wall, within the margin for error, is still on the field
+    // a little past the wall, within the margin for error, is still on the field; the origin is the
+    // center of the field, so the walls are at x = ±fieldLength / 2 and y = ±fieldWidth / 2
     double margin = FIELD_BORDER_MARGIN_METERS;
-    onlyMeasurement(multiTag(FRONT, poseAt(-margin + 0.1, 3.0), 1.0, 2, 3.0));
-    assertRejected(multiTag(FRONT, poseAt(-margin - 0.1, 3.0), 1.0, 2, 3.0));
-    double pastTheSideWall = FieldConstants.fieldWidth + margin + 0.1;
+    double endWall = FieldConstants.fieldLength / 2.0;
+    onlyMeasurement(multiTag(FRONT, poseAt(-endWall - margin + 0.1, 3.0), 1.0, 2, 3.0));
+    assertRejected(multiTag(FRONT, poseAt(-endWall - margin - 0.1, 3.0), 1.0, 2, 3.0));
+    onlyMeasurement(multiTag(FRONT, poseAt(endWall + margin - 0.1, 3.0), 1.0, 2, 3.0));
+    assertRejected(multiTag(FRONT, poseAt(endWall + margin + 0.1, 3.0), 1.0, 2, 3.0));
+    double pastTheSideWall = FieldConstants.fieldWidth / 2.0 + margin + 0.1;
     assertRejected(multiTag(FRONT, poseAt(4.0, pastTheSideWall), 1.0, 2, 3.0));
+    assertRejected(multiTag(FRONT, poseAt(4.0, -pastTheSideWall), 1.0, 2, 3.0));
 
     // a robot can't float above the carpet or sink below it
     assertRejected(multiTag(FRONT, ROBOT_POSE, MAX_Z_ERROR_METERS + 0.1, 1.0, 2, 3.0));

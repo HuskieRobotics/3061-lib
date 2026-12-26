@@ -9,7 +9,6 @@ import com.ctre.phoenix6.signals.StatusLedWhenActiveValue;
 import com.ctre.phoenix6.signals.StripTypeValue;
 import com.ctre.phoenix6.signals.VBatOutputModeValue;
 import first.lib.RobotConfig;
-import org.wpilib.util.Color;
 import org.wpilib.util.Color8Bit;
 
 public class LEDsCANdle extends LEDs {
@@ -30,7 +29,7 @@ public class LEDsCANdle extends LEDs {
 
     ledBuffer = new Color8Bit[ACTUAL_LENGTH];
     for (int i = 0; i < ACTUAL_LENGTH; i++) {
-      ledBuffer[i] = convertTo8BitColor(Color.BLACK);
+      ledBuffer[i] = new Color8Bit(0, 0, 0);
     }
   }
 
@@ -38,7 +37,9 @@ public class LEDsCANdle extends LEDs {
   protected void updateLEDs() {
     for (int i = 0; i < ACTUAL_LENGTH; i++) {
       int count = 1;
-      while (i + count < ACTUAL_LENGTH && ledBuffer[i] == ledBuffer[i + count]) {
+      // compare the colors (rather than the objects) so that a run of LEDs that are the same color
+      // is sent as a single control rather than one for each LED
+      while (i + count < ACTUAL_LENGTH && ledBuffer[i].equals(ledBuffer[i + count])) {
         count++;
       }
       candle.setControl(new SolidColor(i, i + count - 1).withColor(new RGBWColor(ledBuffer[i])));
@@ -47,20 +48,16 @@ public class LEDsCANdle extends LEDs {
   }
 
   @Override
-  protected void setLEDBuffer(int index, Color color) {
-    ledBuffer[index] = convertTo8BitColor(color);
+  protected void setLEDBuffer(int index, int red, int green, int blue) {
+    Color8Bit color = new Color8Bit(red, green, blue);
+    ledBuffer[index] = color;
     if (MIRROR_LEDS) {
-      ledBuffer[ACTUAL_LENGTH - index - 1] = convertTo8BitColor(color);
+      ledBuffer[ACTUAL_LENGTH - index - 1] = color;
     }
   }
 
   @Override
   public Color8Bit getColor(int index) {
     return ledBuffer[index];
-  }
-
-  private static Color8Bit convertTo8BitColor(Color color) {
-    return new Color8Bit(
-        (int) (color.red * 255), (int) (color.green * 255), (int) (color.blue * 255));
   }
 }

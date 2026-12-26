@@ -85,7 +85,7 @@ public class ElevatorSystemSim {
       TalonFX... motors) {
     this(
         () ->
-            Models.elevatorFromPhysicalConstants(
+            Models.linearPositionFromPhysicalConstants(
                 gearbox, carriageMassKg, pulleyRadiusMeters, gearRatio),
         gearbox,
         gearRatio,
@@ -155,7 +155,7 @@ public class ElevatorSystemSim {
     // convert from V/(rot/s) and V/(rot/s²) to V/(m/s) and V/(m/s²)
     this(
         () ->
-            Models.elevatorFromSysId(
+            Models.linearPositionFromSysId(
                 kV / (2 * Math.PI * pulleyRadiusMeters), kA / (2 * Math.PI * pulleyRadiusMeters)),
         gearbox,
         gearRatio,

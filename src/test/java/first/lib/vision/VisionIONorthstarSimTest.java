@@ -302,8 +302,8 @@ class VisionIONorthstarSimTest {
       double error0 = frame[1];
       double error1 = frame[9];
       // VisionIONorthstar discards the frame unless one pose fits much better than the other
-      if (!(error0 < error1 * VisionConstants.AMBIGUITY_THRESHOLD
-          || error1 < error0 * VisionConstants.AMBIGUITY_THRESHOLD)) {
+      if (!(error0 < error1 * VisionConstants.SINGLE_TAG_SOLUTION_ERROR_RATIO
+          || error1 < error0 * VisionConstants.SINGLE_TAG_SOLUTION_ERROR_RATIO)) {
         continue;
       }
       accepted++;

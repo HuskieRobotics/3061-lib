@@ -16,19 +16,22 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
+import org.wpilib.tunable.TunableBoolean;
+import org.wpilib.tunable.Tunables;
 
 /**
  * Class for a tunable boolean. Gets value from dashboard in tuning mode, returns default if not or
  * value not in dashboard.
  */
 public class LoggedTunableBoolean implements BooleanSupplier {
+  // WPILib publishes tunables under /Tunables, so this one is /Tunables/Tuning/<dashboardKey>; and
+  // AdvantageKit logs and replays them under TunableInputs
   private static final String TABLE_KEY = "/Tuning";
 
   private final String key;
   private boolean hasDefault = false;
   private boolean defaultValue;
-  private LoggedNetworkBoolean dashboardBoolean;
+  private TunableBoolean dashboardBoolean;
   private boolean readAndWriteAlways = true;
   private Map<Integer, Boolean> lastHasChangedValues = new HashMap<>();
 
@@ -76,7 +79,7 @@ public class LoggedTunableBoolean implements BooleanSupplier {
       this.defaultValue = defaultValue;
 
       if (TUNING_MODE || this.readAndWriteAlways) {
-        dashboardBoolean = new LoggedNetworkBoolean(key, defaultValue);
+        dashboardBoolean = Tunables.addBoolean(key, defaultValue);
       }
     }
   }

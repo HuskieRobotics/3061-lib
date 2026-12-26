@@ -14,8 +14,8 @@ import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-import first.lib.Phoenix6Util;
 import first.lib.RobotConfig;
+import first.lib.phoenix6.Phoenix6Util;
 import first.lib.sim.ElevatorSystemSim;
 import first.lib.subsystem.FaultReporter;
 import first.lib.util.LoggedTunableNumber;
@@ -268,8 +268,8 @@ public class ElevatorIOTalonFX implements ElevatorIO {
   @Override
   public void zeroPosition() {
     // Invoking the setPosition method results in a configuration call, which may take significant
-    // time. As a workaround, we the withLimitReverseMotion decorator that is intended to be used
-    // with external hardware limit switches to reset the position.
+    // time. As a workaround, we use the withLimitReverseMotion decorator that is intended to be
+    // used with external hardware limit switches to reset the position.
     elevatorMotorLead.setControl(leadVoltageRequest.withLimitReverseMotion(true).withOutput(0.0));
   }
 

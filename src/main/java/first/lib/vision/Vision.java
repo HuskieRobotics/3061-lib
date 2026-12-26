@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
-import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
@@ -53,8 +52,9 @@ public class Vision extends SubsystemBase {
   private final ObjDetectVisionIOInputsAutoLogged[] objDetectInputs;
 
   private final Debouncer fmsAttachedDebouncer = new Debouncer(3.0, DebounceType.RISING);
-  private final LoggedNetworkBoolean recordingRequest =
-      new LoggedNetworkBoolean("/Vision/Enable Recording", false);
+  // always published, even when not in tuning mode, so that video can be recorded without the FMS
+  private final LoggedTunableBoolean recordingRequest =
+      new LoggedTunableBoolean("Vision/Enable Recording", false, true);
 
   private double[] lastTimestamps;
   private int[] cyclesWithNoResults;
@@ -230,11 +230,10 @@ public class Vision extends SubsystemBase {
             Commands.runOnce(cameraTransformCalibrator::start),
             Commands.waitSeconds(CAMERA_CALIBRATION_DURATION_SECS),
             Commands.runOnce(cameraTransformCalibrator::finish))
-        .finallyDo(
-            () -> {
-              cameraTransformCalibrator.stop();
-              calibrateCameraTransformsButton.set(false);
-            })
+        .finallyDo(() -> {
+          cameraTransformCalibrator.stop();
+          calibrateCameraTransformsButton.set(false);
+        })
         .ignoringDisable(true)
         .withName("CalibrateCameraTransforms");
   }
@@ -615,16 +614,15 @@ public class Vision extends SubsystemBase {
 
   /**
    * Returns true if the specified pose is on the field (or within FIELD_BORDER_MARGIN_METERS in the
-   * x and y directions and MAX_Z_ERROR_METERS in the z direction).
+   * x and y directions and MAX_Z_ERROR_METERS in the z direction). The origin of the field is its
+   * center (from 2027); so, the field's walls are at x = ±length / 2 and y = ±width / 2.
    *
    * @param pose the pose to check
    * @return true if the specified pose is on the field (or very close to it)
    */
   private boolean poseIsOnField(Pose3d pose) {
-    return pose.getX() > -FIELD_BORDER_MARGIN_METERS
-        && pose.getX() < layout.getFieldLength() + FIELD_BORDER_MARGIN_METERS
-        && pose.getY() > -FIELD_BORDER_MARGIN_METERS
-        && pose.getY() < layout.getFieldWidth() + FIELD_BORDER_MARGIN_METERS
+    return Math.abs(pose.getX()) < layout.getFieldLength() / 2.0 + FIELD_BORDER_MARGIN_METERS
+        && Math.abs(pose.getY()) < layout.getFieldWidth() / 2.0 + FIELD_BORDER_MARGIN_METERS
         && Math.abs(pose.getZ()) < MAX_Z_ERROR_METERS;
   }
 

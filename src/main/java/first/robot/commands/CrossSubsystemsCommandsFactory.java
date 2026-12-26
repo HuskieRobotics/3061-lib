@@ -5,12 +5,14 @@ import first.lib.differential_drivetrain.DifferentialDrivetrain;
 import first.lib.leds.LEDs;
 import first.lib.subsystem.FaultReporter;
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
+import first.lib.util.FieldConstants;
 import first.lib.util.LoggedTunableNumber;
 import first.lib.util.RobotOdometry;
 import first.lib.util.SysIdRoutineChooser;
 import first.lib.vision.Vision;
 import first.robot.operator_interface.OperatorInterface;
 import first.robot.subsystems.arm.Arm;
+import first.robot.subsystems.arm.ArmConstants;
 import first.robot.subsystems.elevator.Elevator;
 import first.robot.subsystems.elevator.ElevatorConstants;
 import first.robot.subsystems.manipulator.Manipulator;
@@ -105,12 +107,11 @@ public class CrossSubsystemsCommandsFactory {
 
     oi.getSimulateCollisionButton()
         .onTrue(
-            Commands.runOnce(
-                () ->
-                    swerveDrivetrain.resetPose(
-                        RobotOdometry.getInstance()
-                            .getEstimatedPose()
-                            .plus(new Transform2d(3.0, 3.0, new Rotation2d())))));
+            Commands.runOnce(() ->
+                swerveDrivetrain.resetPose(
+                    RobotOdometry.getInstance()
+                        .getEstimatedPose()
+                        .plus(new Transform2d(3.0, 3.0, new Rotation2d())))));
 
     configureCrossSubsystemsTriggers(arm, elevator, manipulator, shooter, swerveDrivetrain);
 
@@ -140,7 +141,14 @@ public class CrossSubsystemsCommandsFactory {
             oi::getRotate,
             () -> {
               if (Math.hypot(oi.getTranslateX(), oi.getTranslateY()) > 0.06) {
-                return Optional.of(new Rotation2d(oi.getTranslateX(), oi.getTranslateY()));
+                // face the direction in which the robot is driving: the stick is relative to the
+                // driver, as are the velocities that the drivetrain turns to be relative to the
+                // field; so, turn the stick's direction the same way
+                Rotation2d stickDirection = new Rotation2d(oi.getTranslateX(), oi.getTranslateY());
+                return Optional.of(
+                    drivetrain.isDriverForwardNegativeX()
+                        ? stickDirection.plus(Rotation2d.PI)
+                        : stickDirection);
               } else {
                 return Optional.empty();
               }
@@ -186,7 +194,8 @@ public class CrossSubsystemsCommandsFactory {
     return Commands.parallel(
             SwerveDrivetrainCommandFactory.getDefaultTeleopSwerveCommand(oi, swerveDrivetrain),
             Commands.runOnce(() -> vision.specifyCamerasToConsider(List.of(0, 1, 2, 3))),
-            Commands.runOnce(() -> arm.setAngleRotations(0.0), arm),
+            Commands.runOnce(
+                () -> arm.setAngleRotations(ArmConstants.LOWER_ANGLE_LIMIT_ROTATIONS), arm),
             Commands.runOnce(
                 () -> elevator.goToPosition(ElevatorConstants.Positions.BOTTOM), elevator),
             Commands.runOnce(manipulator::resetStateMachine, manipulator),
@@ -199,7 +208,8 @@ public class CrossSubsystemsCommandsFactory {
     return Commands.parallel(
             new ArcadeDrive(differentialDrivetrain, oi::getTranslateX, oi::getRotate),
             Commands.runOnce(() -> vision.specifyCamerasToConsider(List.of(0, 1, 2, 3))),
-            Commands.runOnce(() -> arm.setAngleRotations(0.0), arm))
+            Commands.runOnce(
+                () -> arm.setAngleRotations(ArmConstants.LOWER_ANGLE_LIMIT_ROTATIONS), arm))
         .withName("interrupt all");
   }
 
@@ -229,27 +239,30 @@ public class CrossSubsystemsCommandsFactory {
   }
 
   private static Pose2d getTargetPose() {
-    return new Pose2d(2.0, 5.0, Rotation2d.fromDegrees(90.0));
+    // an example target: 2 m from the blue alliance wall and 0.97 m to a blue alliance driver's
+    // left
+    // of the field's center line, facing to the driver's left (the origin of the field is its
+    // center, from 2027, and the positive x axis points toward the blue alliance wall)
+    return new Pose2d(
+        FieldConstants.fieldLength / 2.0 - 2.0,
+        FieldConstants.fieldWidth / 2.0 - 5.0,
+        Rotation2d.fromDegrees(-90.0));
   }
 
   private static void updatePIDConstants(Transform2d poseDifference) {
     // Update from tunable numbers
+    // each axis has its own gains (driveKi is shared), so each controller is updated only from its
+    // own axis's gains
     LoggedTunableNumber.ifChanged(
         xController.hashCode(),
-        pid -> {
-          xController.setPID(pid[0], pid[1], pid[2]);
-          yController.setPID(pid[0], pid[1], pid[2]);
-        },
+        pid -> xController.setPID(pid[0], pid[1], pid[2]),
         driveXKp,
         driveKi,
         driveXKd);
 
     LoggedTunableNumber.ifChanged(
         yController.hashCode(),
-        pid -> {
-          xController.setPID(pid[0], pid[1], pid[2]);
-          yController.setPID(pid[0], pid[1], pid[2]);
-        },
+        pid -> yController.setPID(pid[0], pid[1], pid[2]),
         driveYKp,
         driveKi,
         driveYKd);

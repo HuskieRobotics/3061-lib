@@ -1,6 +1,7 @@
 package first.lib.vision;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 import org.wpilib.math.geometry.Pose3d;
 
 /**
@@ -11,6 +12,7 @@ import org.wpilib.math.geometry.Pose3d;
  * <p>In the future, this interface may be further abstracted to not be coupled to PhotonVision.
  * Currently, the abstraction is used to simulate vision.
  */
+@GenerateBlank
 public interface VisionIO {
   @AutoLog
   public static class VisionIOInputs {
@@ -68,12 +70,12 @@ public interface VisionIO {
    * @param aprilTagInputs the AprilTagVisionIOInputs object to update with the latest data
    * @param objDetectInputs the ObjDetectVisionIOInputs object to update with the latest data
    */
-  default void updateInputs(
+  void updateInputs(
       VisionIOInputs inputs,
       AprilTagVisionIOInputs aprilTagInputs,
-      ObjDetectVisionIOInputs objDetectInputs) {}
+      ObjDetectVisionIOInputs objDetectInputs);
 
-  default void setRecording(boolean active) {}
+  void setRecording(boolean active);
 
-  default void setThrottleFps(double fps) {}
+  void setThrottleFps(double fps);
 }

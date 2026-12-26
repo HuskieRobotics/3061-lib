@@ -28,7 +28,7 @@ class OpModeCommandsTest {
     OpModeCommands.add(RobotMode.AUTONOMOUS, "Test Auto", AUTO);
     OpModeCommands.add(RobotMode.UTILITY, "Test Group", "Test Routine", ROUTINE);
     RobotState.publishOpModes();
-    DriverStationBackend.observeUserProgramStarting();
+    RobotState.observeUserProgramStarting();
   }
 
   /** Returns the option that the Driver Station lists for the specified opmode. */

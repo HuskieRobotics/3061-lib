@@ -200,21 +200,18 @@ public class Shooter extends SubsystemBase {
             getPresetCheckCommand(11.0),
             getPresetCheckCommand(13.0))
         .andThen(
-            Commands.runOnce(
-                () -> {
-                  io.setShooterWheelBottomVelocityRPS(0.0);
-                  io.setShooterWheelTopVelocityRPS(0.0);
-                }));
+            Commands.runOnce(() -> {
+              io.setShooterWheelBottomVelocityRPS(0.0);
+              io.setShooterWheelTopVelocityRPS(0.0);
+            }));
   }
 
   private Command getPresetCheckCommand(double distanceMeters) {
     return Commands.sequence(
         Commands.runOnce(() -> this.setVelocity(distanceMeters)),
         Commands.waitSeconds(2.0),
-        Commands.runOnce(
-            () ->
-                this.checkVelocity(
-                    shootingMap.get(distanceMeters), shootingMap.get(distanceMeters))));
+        Commands.runOnce(() ->
+            this.checkVelocity(shootingMap.get(distanceMeters), shootingMap.get(distanceMeters))));
   }
 
   private void checkVelocity(double topVelocityRPS, double bottomVelocityRPS) {

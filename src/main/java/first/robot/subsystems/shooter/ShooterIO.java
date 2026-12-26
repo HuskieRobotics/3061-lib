@@ -1,7 +1,9 @@
 package first.robot.subsystems.shooter;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
+@GenerateBlank
 public interface ShooterIO {
 
   // The inputs class for a subsystem usually contains the stator and supply currents, temperature,
@@ -42,13 +44,13 @@ public interface ShooterIO {
     double signalStrength = 0.0;
   }
 
-  public default void updateInputs(ShooterIOInputs inputs) {}
+  public void updateInputs(ShooterIOInputs inputs);
 
-  public default void setShooterWheelTopVelocityRPS(double velocity) {}
+  public void setShooterWheelTopVelocityRPS(double velocity);
 
-  public default void setShooterWheelBottomVelocityRPS(double velocity) {}
+  public void setShooterWheelBottomVelocityRPS(double velocity);
 
-  public default void setShooterWheelTopCurrent(double amps) {}
+  public void setShooterWheelTopCurrent(double amps);
 
-  public default void setShooterWheelBottomCurrent(double amps) {}
+  public void setShooterWheelBottomCurrent(double amps);
 }

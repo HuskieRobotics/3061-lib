@@ -10,17 +10,15 @@ import org.wpilib.math.geometry.Translation2d;
 
 class FieldFlippingTest {
   private static final double EPSILON = 1e-9;
-  private static final double LENGTH = 16.0;
-  private static final double WIDTH = 8.0;
 
   @Test
   void rotationalSymmetryTurnsTheFieldAboutItsCenter() {
-    Translation2d flipped =
-        FieldFlipping.flip(new Translation2d(1.0, 2.0), Symmetry.ROTATIONAL, LENGTH, WIDTH);
-    assertEquals(15.0, flipped.getX(), EPSILON);
-    assertEquals(6.0, flipped.getY(), EPSILON);
+    // the origin is the center of the field
+    Translation2d flipped = FieldFlipping.flip(new Translation2d(7.0, 2.0), Symmetry.ROTATIONAL);
+    assertEquals(-7.0, flipped.getX(), EPSILON);
+    assertEquals(-2.0, flipped.getY(), EPSILON);
 
-    // facing the red alliance's wall becomes facing the blue alliance's wall; facing left, right
+    // facing the blue alliance's wall becomes facing the red alliance's wall; facing left, right
     assertEquals(
         180.0,
         Math.abs(FieldFlipping.flip(Rotation2d.ZERO, Symmetry.ROTATIONAL).getDegrees()),
@@ -31,12 +29,11 @@ class FieldFlippingTest {
 
   @Test
   void mirroredSymmetryReflectsTheFieldAcrossItsCenterLine() {
-    Translation2d flipped =
-        FieldFlipping.flip(new Translation2d(1.0, 2.0), Symmetry.MIRRORED, LENGTH, WIDTH);
-    assertEquals(15.0, flipped.getX(), EPSILON);
+    Translation2d flipped = FieldFlipping.flip(new Translation2d(7.0, 2.0), Symmetry.MIRRORED);
+    assertEquals(-7.0, flipped.getX(), EPSILON);
     assertEquals(2.0, flipped.getY(), EPSILON);
 
-    // facing the red alliance's wall becomes facing the blue alliance's wall; facing left stays
+    // facing the blue alliance's wall becomes facing the red alliance's wall; facing left stays
     assertEquals(
         180.0,
         Math.abs(FieldFlipping.flip(Rotation2d.ZERO, Symmetry.MIRRORED).getDegrees()),
@@ -55,11 +52,38 @@ class FieldFlippingTest {
   }
 
   @Test
+  void thePathLibrariesFlipPosesAsThisClassDoes() {
+    FieldFlipping.configurePathLibraries();
+    Pose2d pose = new Pose2d(5.27, 1.03, Rotation2d.fromDegrees(170.0));
+    Pose2d expected = FieldFlipping.flip(pose);
+
+    for (Pose2d flipped :
+        new Pose2d[] {
+          com.pathplanner.lib.util.FlippingUtil.flipFieldPose(pose),
+          bline.field.FlippingUtil.flipFieldPose(pose)
+        }) {
+      assertEquals(expected.getX(), flipped.getX(), EPSILON);
+      assertEquals(expected.getY(), flipped.getY(), EPSILON);
+      assertEquals(0.0, expected.getRotation().minus(flipped.getRotation()).getDegrees(), EPSILON);
+    }
+  }
+
+  @Test
   void theSeasonsFieldIsFlippedAboutItsCenter() {
-    Translation2d center =
-        new Translation2d(FieldConstants.fieldLength / 2.0, FieldConstants.fieldWidth / 2.0);
-    Translation2d flipped = FieldFlipping.flip(center);
-    assertEquals(center.getX(), flipped.getX(), EPSILON);
-    assertEquals(center.getY(), flipped.getY(), EPSILON);
+    // the center of the field, which is the origin, stays put
+    Translation2d flipped = FieldFlipping.flip(Translation2d.ZERO);
+    assertEquals(0.0, flipped.getX(), EPSILON);
+    assertEquals(0.0, flipped.getY(), EPSILON);
+
+    // a tag on the blue alliance's end flips to the matching tag on the red alliance's end (2026's
+    // tag 26 on the blue hub, and tag 10 on the red hub)
+    Pose2d blueHubFace =
+        FieldConstants.defaultAprilTagType.getLayout().getTagPose(26).get().toPose2d();
+    Pose2d redHubFace =
+        FieldConstants.defaultAprilTagType.getLayout().getTagPose(10).get().toPose2d();
+    Pose2d flippedFace = FieldFlipping.flip(blueHubFace);
+    assertEquals(redHubFace.getX(), flippedFace.getX(), 0.01);
+    assertEquals(redHubFace.getY(), flippedFace.getY(), 0.01);
+    assertEquals(0.0, redHubFace.getRotation().minus(flippedFace.getRotation()).getDegrees(), 0.01);
   }
 }

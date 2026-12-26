@@ -25,11 +25,6 @@
   },
   "paths": [
     {
-      "path_id": "path-2fb307cf-b780-409b-abdf-88fd3e6a8db5",
-      "display_name": "advancedTuning",
-      "file_name": "advancedTuning.json"
-    },
-    {
       "path_id": "path-9bf5e30a-480f-408d-8b81-f52cf12bf56f",
       "display_name": "crossTrackTuning",
       "file_name": "crossTrackTuning.json"
@@ -48,11 +43,6 @@
       "path_id": "path-8fff44ce-90c0-4d5b-b054-503e824a34a5",
       "display_name": "rotationTuning",
       "file_name": "rotationTuning.json"
-    },
-    {
-      "path_id": "path-5cbf8ccd-384f-422a-9345-72670d5c292f",
-      "display_name": "tad",
-      "file_name": "tad.json"
     },
     {
       "path_id": "path-438c2a79-da4a-4701-8be1-22e576e39dba",

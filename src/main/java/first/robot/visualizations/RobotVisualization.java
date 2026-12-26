@@ -7,7 +7,7 @@ import org.littletonrobotics.junction.mechanism.LoggedMechanism2d;
 import org.littletonrobotics.junction.mechanism.LoggedMechanismLigament2d;
 import org.littletonrobotics.junction.mechanism.LoggedMechanismRoot2d;
 import org.wpilib.framework.RobotBase;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.util.Color;
 import org.wpilib.util.Color8Bit;
 
@@ -16,21 +16,21 @@ public class RobotVisualization {
   private LoggedMechanism2d intakeVisualization2D;
 
   private LoggedMechanismLigament2d ledDisplayBox;
-  private final double kLEDHeight = Units.inchesToMeters(12.75);
-  private final double kLEDLength = Units.inchesToMeters(6.0);
+  private final double kLEDHeight = UnitConversions.inchesToMeters(12.75);
+  private final double kLEDLength = UnitConversions.inchesToMeters(6.0);
 
   private LoggedMechanismLigament2d intakeBox;
-  private final double kIntakeRootPosX = Units.inchesToMeters(17.25);
-  private final double kIntakeRootPosY = Units.inchesToMeters(7.00);
-  private final double kIntakeDepth = Units.inchesToMeters(11.0);
+  private final double kIntakeRootPosX = UnitConversions.inchesToMeters(17.25);
+  private final double kIntakeRootPosY = UnitConversions.inchesToMeters(7.00);
+  private final double kIntakeDepth = UnitConversions.inchesToMeters(11.0);
 
   private LoggedMechanism2d climberVisualization2D;
 
   private Elevator elevator;
   private LoggedMechanismLigament2d climberBox;
-  private final double kClimberRootPosY = Units.inchesToMeters(4.875);
-  private final double kClimberRootPosZ = Units.inchesToMeters(20.25);
-  private final double kClimberLength = Units.inchesToMeters(10.0);
+  private final double kClimberRootPosY = UnitConversions.inchesToMeters(4.875);
+  private final double kClimberRootPosZ = UnitConversions.inchesToMeters(20.25);
+  private final double kClimberLength = UnitConversions.inchesToMeters(10.0);
 
   public RobotVisualization(Elevator elevator) {
     if (RobotBase.isReal()) return;

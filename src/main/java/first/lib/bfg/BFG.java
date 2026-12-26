@@ -78,7 +78,7 @@ public class BFG extends SubsystemBase {
    */
   public static BFG getInstance() {
     if (instance == null) {
-      BFGIO io = new BFGIO() {};
+      BFGIO io = new BFGIOBlank();
       int canID = RobotConfig.getInstance().getBFGCANID();
       if (Constants.getMode() == Constants.Mode.SIM && canID != -1) {
         // the simulated BFG draws the simulated motors' current, as measured by the energy monitor
@@ -136,7 +136,7 @@ public class BFG extends SubsystemBase {
 
     // read the battery and charge-cycle data once the BFG has been connected long enough for all of
     // the once-per-second frames that contain it to have been received
-    long timestampNanos = Logger.getTimestamp();
+    long timestampNanos = Logger.getTimestampNanos();
     if (!inputs.connected) {
       connectedSinceNanos = -1;
     } else if (connectedSinceNanos < 0) {

@@ -22,7 +22,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.math.filter.SlewRateLimiter;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 
 @java.lang.SuppressWarnings({"java:S106"})
 public class CharacterizationCommands {
@@ -65,12 +65,11 @@ public class CharacterizationCommands {
             Commands.waitSeconds(1.0),
 
             // Record starting measurement
-            Commands.runOnce(
-                () -> {
-                  state.positions = drive.getWheelRadiusCharacterizationPosition();
-                  state.lastAngle = Rotation2d.fromDegrees(drive.getYawDeg());
-                  state.gyroDelta = 0.0;
-                }),
+            Commands.runOnce(() -> {
+              state.positions = drive.getWheelRadiusCharacterizationPosition();
+              state.lastAngle = Rotation2d.fromDegrees(drive.getYawDeg());
+              state.gyroDelta = 0.0;
+            }),
 
             // Update gyro delta and log the running estimate
             Commands.run(
@@ -95,32 +94,31 @@ public class CharacterizationCommands {
                             result.wheelRadiusMeters());
                         Logger.recordOutput(
                             "WheelRadiusCharacterization/WheelRadiusInches",
-                            Units.metersToInches(result.wheelRadiusMeters()));
+                            UnitConversions.metersToInches(result.wheelRadiusMeters()));
                       }
                     })
                 // When cancelled, calculate and print results
-                .finallyDo(
-                    () -> {
-                      WheelRadiusResult result =
-                          computeResult(
-                              state.positions,
-                              drive.getWheelRadiusCharacterizationPosition(),
-                              state.gyroDelta);
+                .finallyDo(() -> {
+                  WheelRadiusResult result =
+                      computeResult(
+                          state.positions,
+                          drive.getWheelRadiusCharacterizationPosition(),
+                          state.gyroDelta);
 
-                      NumberFormat formatter = new DecimalFormat("#0.000000");
-                      System.out.println(
-                          "********** Wheel Radius Characterization Results **********");
-                      System.out.println(
-                          "\tWheel Delta: " + formatter.format(result.wheelDelta()) + " radians");
-                      System.out.println(
-                          "\tGyro Delta: " + formatter.format(result.gyroDelta()) + " radians");
-                      System.out.println(
-                          "\tWheel Radius: "
-                              + formatter.format(result.wheelRadiusMeters())
-                              + " meters, "
-                              + formatter.format(Units.metersToInches(result.wheelRadiusMeters()))
-                              + " inches");
-                    })));
+                  NumberFormat formatter = new DecimalFormat("#0.000000");
+                  System.out.println("********** Wheel Radius Characterization Results **********");
+                  System.out.println(
+                      "\tWheel Delta: " + formatter.format(result.wheelDelta()) + " radians");
+                  System.out.println(
+                      "\tGyro Delta: " + formatter.format(result.gyroDelta()) + " radians");
+                  System.out.println(
+                      "\tWheel Radius: "
+                          + formatter.format(result.wheelRadiusMeters())
+                          + " meters, "
+                          + formatter.format(
+                              UnitConversions.metersToInches(result.wheelRadiusMeters()))
+                          + " inches");
+                })));
   }
 
   /**
@@ -133,7 +131,8 @@ public class CharacterizationCommands {
     for (int i = 0; i < 4; i++) {
       wheelDelta += Math.abs(endPositions[i] - startPositions[i]) / 4.0;
     }
-    double wheelRadiusMeters = (gyroDelta * DRIVE_RADIUS) / wheelDelta;
+    // if the wheels haven't turned, there's no radius to calculate (rather than dividing by zero)
+    double wheelRadiusMeters = wheelDelta > 0.0 ? (gyroDelta * DRIVE_RADIUS) / wheelDelta : 0.0;
     return new WheelRadiusResult(wheelDelta, gyroDelta, wheelRadiusMeters);
   }
 

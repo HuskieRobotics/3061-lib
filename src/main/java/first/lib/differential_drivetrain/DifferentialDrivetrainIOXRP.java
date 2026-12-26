@@ -4,8 +4,9 @@ import static first.lib.differential_drivetrain.DifferentialDrivetrainConstants.
 import static first.robot.Constants.LOOP_PERIOD_SECS;
 
 import first.lib.RobotConfig;
+import first.lib.swerve_drivetrain.SwerveDrivetrainConstants.SysIDCharacterizationMode;
 import org.wpilib.drive.DifferentialDrive;
-import org.wpilib.hardware.rotation.Encoder;
+import org.wpilib.hardware.rotation.QuadratureEncoder;
 import org.wpilib.math.filter.LinearFilter;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.units.measure.Force;
@@ -21,8 +22,8 @@ public class DifferentialDrivetrainIOXRP implements DifferentialDrivetrainIO {
 
   // The XRP has onboard encoders that are hardcoded
   // to use DIO pins 4/5 and 6/7 for the left and right
-  private final Encoder leftEncoder = new Encoder(4, 5);
-  private final Encoder rightEncoder = new Encoder(6, 7);
+  private final QuadratureEncoder leftEncoder = new QuadratureEncoder(4, 5);
+  private final QuadratureEncoder rightEncoder = new QuadratureEncoder(6, 7);
 
   // Set up the differential drive controller
   private final DifferentialDrive diffDrive =
@@ -125,6 +126,12 @@ public class DifferentialDrivetrainIOXRP implements DifferentialDrivetrainIO {
   public void applyRobotVelocities(
       ChassisVelocities velocities, Force[] forcesX, Force[] forcesY, boolean isOpenLoop) {
     diffDrive.arcadeDrive(velocities.vx, velocities.omega);
+  }
+
+  @Override
+  public void applySysIdCharacterization(SysIDCharacterizationMode mode, double value) {
+    // the XRP's drivetrain isn't characterized with SysId (DifferentialDrivetrain has no SysId
+    // routines)
   }
 
   private void resetEncoders() {

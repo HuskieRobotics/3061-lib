@@ -1,6 +1,7 @@
 package first.lib.bfg;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.GenerateBlank;
 
 @java.lang.SuppressWarnings({"java:S1104"})
 
@@ -15,6 +16,7 @@ import org.littletonrobotics.junction.AutoLog;
  *
  * <p>Units are in the names of the fields so that they are in the names of the logged entries.
  */
+@GenerateBlank
 public interface BFGIO {
   /** Inputs that change while the robot is running. These are updated every robot loop. */
   @AutoLog
@@ -80,19 +82,19 @@ public interface BFGIO {
    *
    * @param inputs the inputs to update
    */
-  public default void updateInputs(BFGIOInputs inputs) {}
+  public void updateInputs(BFGIOInputs inputs);
 
   /**
    * Updates the inputs about the battery and its most recent charge cycle.
    *
    * @param inputs the inputs to update
    */
-  public default void updateBatteryInputs(BFGBatteryIOInputs inputs) {}
+  public void updateBatteryInputs(BFGBatteryIOInputs inputs);
 
   /**
    * Updates the inputs about the most recent match.
    *
    * @param inputs the inputs to update
    */
-  public default void updateMatchInputs(BFGMatchIOInputs inputs) {}
+  public void updateMatchInputs(BFGMatchIOInputs inputs);
 }

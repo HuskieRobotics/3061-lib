@@ -2,9 +2,10 @@ package first.robot.commands;
 
 import bline.path.Path;
 import com.pathplanner.lib.commands.PathPlannerAuto;
-import com.pathplanner.lib.util.FlippingUtil;
 import first.lib.differential_drivetrain.DifferentialDrivetrain;
 import first.lib.swerve_drivetrain.SwerveDrivetrain;
+import first.lib.util.FieldConstants;
+import first.lib.util.FieldFlipping;
 import first.lib.util.OpModeCommands;
 import first.lib.util.RobotOdometry;
 import org.littletonrobotics.junction.Logger;
@@ -24,9 +25,16 @@ public class AutonomousCommandsFactory {
 
   /**
    * The pose to which the Start Point utility opmode resets the robot, a known location on the
-   * field. The simulation starts there too.
+   * field: 3 m from the blue alliance wall and 3 m from the side wall to a blue alliance driver's
+   * right, facing away from the blue alliance wall. The simulation starts there too, as do the
+   * BLine tuning paths. (The origin of the field is its center, from 2027, and the positive x axis
+   * points toward the blue alliance wall.)
    */
-  public static final Pose2d START_POINT = new Pose2d(3.0, 3.0, new Rotation2d());
+  public static final Pose2d START_POINT =
+      new Pose2d(
+          FieldConstants.fieldLength / 2.0 - 3.0,
+          FieldConstants.fieldWidth / 2.0 - 3.0,
+          Rotation2d.PI);
 
   private static AutonomousCommandsFactory autonomousCommandFactory = null;
 
@@ -39,6 +47,8 @@ public class AutonomousCommandsFactory {
   private final Alert pathFileMissingAlert =
       new Alert("autoPathFileMissing", "Could not find the specified path file.", Alert.Level.HIGH);
 
+  // Used by game-specific autos (none are in 3061-lib), which restart matchTimer when they start;
+  // until then, it reads 0 and fallenBehindPath never reports the robot as fallen behind.
   private Timer matchTimer;
   private Pose2d currentTargetPose;
   private final Debouncer fallenBehindPathDebouncer = new Debouncer(0.2);
@@ -263,13 +273,14 @@ public class AutonomousCommandsFactory {
     return Commands.sequence(
             Commands.runOnce(drivetrain::captureInitialConditions),
             resetPathCommand,
-            Commands.runOnce(
-                () ->
-                    drivetrain.pointWheelsAt(path.getInitialModuleDirection(drivetrain::getPose))),
+            Commands.runOnce(() ->
+                drivetrain.pointWheelsAt(path.getInitialModuleDirection(drivetrain::getPose))),
             drivetrain.getPathBuilder().build(path))
         .withName(autoName);
   }
 
+  // fallenBehindPath, setStartingPoseForAuto and getCustomMatchTime are for game-specific autos,
+  // which 3061-lib doesn't have.
   private boolean fallenBehindPath() {
     Pose2d pose = RobotOdometry.getInstance().getEstimatedPose();
 
@@ -287,14 +298,13 @@ public class AutonomousCommandsFactory {
   }
 
   private Command setStartingPoseForAuto(Pose2d startingPose, SwerveDrivetrain drivetrain) {
-    return Commands.runOnce(
-        () -> {
-          Pose2d pose = startingPose;
-          if (drivetrain.shouldFlipAutoPath()) {
-            pose = FlippingUtil.flipFieldPose(startingPose);
-          }
-          drivetrain.resetPose(pose);
-        });
+    return Commands.runOnce(() -> {
+      Pose2d pose = startingPose;
+      if (drivetrain.shouldFlipAutoPath()) {
+        pose = FieldFlipping.flip(startingPose);
+      }
+      drivetrain.resetPose(pose);
+    });
   }
 
   public void setPathFollowingTargetPose(Pose2d pose) {

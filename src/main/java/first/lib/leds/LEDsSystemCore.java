@@ -3,7 +3,6 @@ package first.lib.leds;
 import org.wpilib.hardware.led.AddressableLED;
 import org.wpilib.hardware.led.AddressableLED.ColorOrder;
 import org.wpilib.hardware.led.AddressableLEDBuffer;
-import org.wpilib.util.Color;
 import org.wpilib.util.Color8Bit;
 
 /**
@@ -51,10 +50,10 @@ public class LEDsSystemCore extends LEDs {
   }
 
   @Override
-  protected void setLEDBuffer(int index, Color color) {
-    buffer.setLED(index, color);
+  protected void setLEDBuffer(int index, int red, int green, int blue) {
+    buffer.setRGB(index, red, green, blue);
     if (MIRROR_LEDS) {
-      buffer.setLED(ACTUAL_LENGTH - index - 1, color);
+      buffer.setRGB(ACTUAL_LENGTH - index - 1, red, green, blue);
     }
   }
 
