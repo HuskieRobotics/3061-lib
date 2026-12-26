@@ -50,6 +50,10 @@ public class Robot extends LoggedRobot {
   private static final double LOW_BATTERY_VOLTAGE = 10.0;
   private static final double LOW_BATTERY_DISABLED_TIME = 1.5;
 
+  // The JIT alert asks drivers to wait this long after the robot code starts before enabling, while
+  // the JIT compiler compiles the code that the loop runs (refer to docs/performance.md)
+  private static final double JIT_WARMUP_SECS = 45.0;
+
   // A loop overrun is warned of on the console only when the loop takes this long (ten loops),
   // rather than AdvantageKit's default of four; LoggedTracer and AdvantageKit's
   // LoggedRobot/FullCycleMS log every loop's time (refer to docs/performance.md), and printing
@@ -68,6 +72,9 @@ public class Robot extends LoggedRobot {
   private long teleopOpModeId;
 
   private final Timer disabledTimer = new Timer();
+  // from 2027, timestamps count from when the system booted rather than from when the robot code
+  // started; so, the time since the robot code started is measured with a timer
+  private final Timer sinceStartTimer = new Timer();
 
   private final Alert signalLogErrorAlert =
       new Alert(
@@ -207,6 +214,7 @@ public class Robot extends LoggedRobot {
 
     // Start timers
     disabledTimer.restart();
+    sinceStartTimer.restart();
 
     // Start CTRE's signal logger, which must start after the AdvantageKit logger. In simulation, it
     // writes to its default folder. SysId routines for Phoenix devices need its hoot files.
@@ -280,7 +288,7 @@ public class Robot extends LoggedRobot {
     }
 
     // JIT alert
-    jitAlert.set(Timer.getTimestamp() < 45.0);
+    jitAlert.set(!sinceStartTimer.hasElapsed(JIT_WARMUP_SECS));
 
     // Print auto duration
     if (autonomousCommand != null && !autonomousCommand.isScheduled() && !autoMessagePrinted) {
