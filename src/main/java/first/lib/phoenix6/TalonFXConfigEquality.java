@@ -8,7 +8,7 @@
 // adapted for 3061-lib: compares every field that the IO classes set, with tolerances that match
 // how precisely a TalonFX stores each one
 
-package first.lib;
+package first.lib.phoenix6;
 
 import com.ctre.phoenix6.configs.*;
 import org.wpilib.math.util.MathUtil;

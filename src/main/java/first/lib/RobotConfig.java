@@ -4,6 +4,7 @@ import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.CANBus.CANSpeed;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
 import com.pathplanner.lib.config.ModuleConfig;
+import first.lib.phoenix6.Phoenix6Util;
 import first.lib.swerve_drivetrain.swerve.SwerveConstants;
 import lombok.Builder;
 import org.wpilib.hardware.bus.CANPort;
