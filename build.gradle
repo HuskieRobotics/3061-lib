@@ -4,7 +4,6 @@ plugins {
     id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
     id "com.peterabeles.gversion" version "1.10"
     id "com.diffplug.spotless" version "8.12.0"
-    id "io.freefair.lombok" version "9.5.0"
 }
 
 java {
