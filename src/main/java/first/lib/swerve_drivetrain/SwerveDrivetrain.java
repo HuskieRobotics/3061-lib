@@ -387,7 +387,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
                 autoXController, // for translation
                 autoThetaController, // for rotation
                 autoCrossTrackController) // for cross-track
-            .withDefaultShouldFlip();
+            // flip paths to the red alliance by the same rule as the poses that are reset before
+            // following them (BLine's default uses its own check of the alliance)
+            .withShouldFlip(this::shouldFlipAutoPath);
 
     this.odometry = new SwerveRobotOdometry();
     RobotOdometry.setInstance(this.odometry);

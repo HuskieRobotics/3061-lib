@@ -30,11 +30,12 @@ public class AutonomousCommandsFactory {
   public static String DO_NOTHING_AUTO_STR = "Do Nothing";
 
   /**
-   * The pose to which the Start Point utility opmode resets the robot, a known location on the
-   * field: 3 m from the blue alliance wall and 3 m from the side wall to a blue alliance driver's
-   * right, facing away from the blue alliance wall. The simulation starts there too, as do the
-   * BLine tuning paths. (The origin of the field is its center, from 2027, and the positive x axis
-   * points toward the blue alliance wall.)
+   * The pose to which the Start Point utility opmode resets the robot on the blue alliance, a known
+   * location on the field: 3 m from the blue alliance wall and 3 m from the side wall to a blue
+   * alliance driver's right, facing away from the blue alliance wall. The simulation starts there
+   * too, as do the BLine tuning paths. On the red alliance, the Start Point is the matching spot on
+   * the red alliance's side of the field (refer to getStartPoint). (The origin of the field is its
+   * center, from 2027, and the positive x axis points toward the blue alliance wall.)
    */
   public static final Pose2d START_POINT =
       new Pose2d(
@@ -43,6 +44,18 @@ public class AutonomousCommandsFactory {
           Rotation2d.PI);
 
   private static AutonomousCommandsFactory autonomousCommandFactory = null;
+
+  /**
+   * Returns the Start Point for the robot's alliance: START_POINT on the blue alliance, and
+   * START_POINT flipped to the red alliance's side of the field on the red alliance, which is where
+   * the BLine tuning paths start for the red alliance.
+   *
+   * @param flip true for the red alliance (refer to the drivetrain's shouldFlipAutoPath)
+   * @return the Start Point, flipped if specified
+   */
+  public static Pose2d getStartPoint(boolean flip) {
+    return flip ? FieldFlipping.flip(START_POINT) : START_POINT;
+  }
 
   // groups under which the Driver Station lists the tuning and characterization utility opmodes
   private static final String PATH_TUNING = "Path Tuning";
@@ -105,7 +118,9 @@ public class AutonomousCommandsFactory {
      */
 
     Command startPoint =
-        Commands.runOnce(() -> drivetrain.resetPose(START_POINT), drivetrain)
+        Commands.runOnce(
+                () -> drivetrain.resetPose(getStartPoint(drivetrain.shouldFlipAutoPath())),
+                drivetrain)
             .withName("Start Point");
     OpModeCommands.add(RobotMode.UTILITY, "Start Point", startPoint);
 
@@ -195,7 +210,9 @@ public class AutonomousCommandsFactory {
      *
      */
 
-    Command startPoint = Commands.runOnce(() -> drivetrain.resetPose(START_POINT), drivetrain);
+    Command startPoint =
+        Commands.runOnce(
+            () -> drivetrain.resetPose(getStartPoint(drivetrain.shouldFlipAutoPath())), drivetrain);
     // a utility opmode rather than an auto, so that only autos are listed for autonomous
     OpModeCommands.add(RobotMode.UTILITY, "Start Point", startPoint);
 
@@ -327,17 +344,36 @@ public class AutonomousCommandsFactory {
       return Commands.none().withName(autoName);
     }
     Path path = loadedPath.get();
+    // the pose reset and the wheels' direction use the path as BLine follows it, which is flipped
+    // on the red alliance
     Command resetPathCommand =
         resetPose
-            ? Commands.runOnce(() -> drivetrain.resetPose(path.getStartPose()))
+            ? Commands.runOnce(() ->
+                drivetrain.resetPose(
+                    asFollowed(path, drivetrain.shouldFlipAutoPath()).getStartPose()))
             : Commands.none();
     return Commands.sequence(
             Commands.runOnce(drivetrain::captureInitialConditions),
             resetPathCommand,
             Commands.runOnce(() ->
-                drivetrain.pointWheelsAt(path.getInitialModuleDirection(drivetrain::getPose))),
+                drivetrain.pointWheelsAt(
+                    asFollowed(path, drivetrain.shouldFlipAutoPath())
+                        .getInitialModuleDirection(drivetrain::getPose))),
             drivetrain.getPathBuilder().build(path))
         .withName(autoName);
+  }
+
+  /**
+   * Returns the specified path as BLine follows it. A path is authored for the blue alliance, and
+   * each time a path's command starts, BLine follows a copy of it, flipped if the drivetrain's
+   * shouldFlipAutoPath is true (refer to SwerveDrivetrain's path builder).
+   *
+   * @param path the path, as authored
+   * @param flip true to flip it to the red alliance
+   * @return a copy of the path, flipped if specified; the path itself isn't changed
+   */
+  static Path asFollowed(Path path, boolean flip) {
+    return path.copy().setFlipped(flip);
   }
 
   // fallenBehindPath, setStartingPoseForAuto and getCustomMatchTime are for game-specific autos,
