@@ -150,25 +150,6 @@
                     }
                   },
                   {
-                    "type": "trajectory",
-                    "logKey": "/RealOutputs/PathFollowing/activePath",
-                    "logType": "Pose2d[]",
-                    "visible": true,
-                    "options": {
-                      "color": "#00ff00",
-                      "size": "normal"
-                    }
-                  },
-                  {
-                    "type": "ghost",
-                    "logKey": "/RealOutputs/PathFollowing/targetPose",
-                    "logType": "Pose2d",
-                    "visible": true,
-                    "options": {
-                      "color": "#ffff00"
-                    }
-                  },
-                  {
                     "type": "ghost",
                     "logKey": "/RealOutputs/Vision/RobotPosesAccepted",
                     "logType": "Pose3d[]",
