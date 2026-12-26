@@ -14,10 +14,8 @@ import org.wpilib.command2.button.Trigger;
  */
 public class FullOperatorConsoleOI extends OperatorDashboard {
   private final CommandJoystick translateJoystick;
-  private final Trigger[] translateJoystickButtons;
 
   private final CommandJoystick rotateJoystick;
-  private final Trigger[] rotateJoystickButtons;
 
   private final CommandXboxController operatorController;
 
@@ -25,16 +23,28 @@ public class FullOperatorConsoleOI extends OperatorDashboard {
     translateJoystick = new CommandJoystick(translatePort);
     rotateJoystick = new CommandJoystick(rotatePort);
     operatorController = new CommandXboxController(operatorControllerPort);
+  }
 
-    // buttons use 1-based indexing such that the index matches the button number; leave index 0 set
-    // to null
-    this.translateJoystickButtons = new Trigger[13];
-    this.rotateJoystickButtons = new Trigger[13];
+  /**
+   * Returns the trigger for the specified button of the translation joystick.
+   *
+   * @param number the button's number on the joystick, which starts at 1
+   * @return the trigger for the button
+   */
+  private Trigger translateButton(int number) {
+    // from 2027, WPILib numbers a joystick's buttons from 0
+    return translateJoystick.getHID().button(number - 1);
+  }
 
-    for (int i = 1; i < translateJoystickButtons.length; i++) {
-      translateJoystickButtons[i] = translateJoystick.getHID().button(i);
-      rotateJoystickButtons[i] = rotateJoystick.getHID().button(i);
-    }
+  /**
+   * Returns the trigger for the specified button of the rotation joystick.
+   *
+   * @param number the button's number on the joystick, which starts at 1
+   * @return the trigger for the button
+   */
+  private Trigger rotateButton(int number) {
+    // from 2027, WPILib numbers a joystick's buttons from 0
+    return rotateJoystick.getHID().button(number - 1);
   }
 
   // Translation Joystick
@@ -50,27 +60,27 @@ public class FullOperatorConsoleOI extends OperatorDashboard {
 
   @Override
   public Trigger getLock180Button() {
-    return translateJoystickButtons[2];
+    return translateButton(2);
   }
 
   @Override
   public Trigger getSnakeDriveButton() {
-    return translateJoystickButtons[4];
+    return translateButton(4);
   }
 
   @Override
   public Trigger getInterruptAll() {
-    return translateJoystickButtons[5];
+    return translateButton(5);
   }
 
   @Override
   public Trigger getResetGyroButton() {
-    return translateJoystickButtons[8];
+    return translateButton(8);
   }
 
   @Override
   public Trigger getFieldRelativeButton() {
-    return translateJoystickButtons[9];
+    return translateButton(9);
   }
 
   // Rotation Joystick
@@ -81,17 +91,17 @@ public class FullOperatorConsoleOI extends OperatorDashboard {
 
   @Override
   public Trigger getXStanceButton() {
-    return rotateJoystickButtons[4];
+    return rotateButton(4);
   }
 
   @Override
   public Trigger getResetPoseToVisionButton() {
-    return rotateJoystickButtons[5];
+    return rotateButton(5);
   }
 
   @Override
   public Trigger getCurrentPoseButton() {
-    return rotateJoystickButtons[6];
+    return rotateButton(6);
   }
 
   // Operator Controller
