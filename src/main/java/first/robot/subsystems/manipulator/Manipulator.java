@@ -79,6 +79,9 @@ public class Manipulator extends SubsystemBase {
   // machine.
   private boolean releaseButtonPressed = false;
 
+  // true while testing mode is enabled; refer to periodic
+  private boolean wasTesting = false;
+
   public Manipulator(ManipulatorIO io) {
 
     this.io = io;
@@ -243,8 +246,8 @@ public class Manipulator extends SubsystemBase {
 
       @Override
       void execute(Manipulator subsystem) {
-        subsystem.setState(
-            State.WAITING_FOR_GAME_PIECE); // default state to WAITING_FOR_CORAL_IN_FUNNEL state
+        // the default state is WAITING_FOR_GAME_PIECE
+        subsystem.setState(State.WAITING_FOR_GAME_PIECE);
       }
 
       @Override
@@ -282,7 +285,14 @@ public class Manipulator extends SubsystemBase {
       if (manipulatorMotorVoltage.get() != 0) {
         setManipulatorMotorVoltage(manipulatorMotorVoltage.get());
       }
+      wasTesting = true;
     } else {
+      // when testing ends, enter the current state again, so that its voltage replaces the one used
+      // for testing
+      if (wasTesting) {
+        wasTesting = false;
+        reenterState();
+      }
       runStateMachine();
     }
 
@@ -291,12 +301,29 @@ public class Manipulator extends SubsystemBase {
     LoggedTracer.endPart("Manipulator");
   }
 
+  /**
+   * Resets the state machine to wait for a game piece. The state is entered again even if it is the
+   * current state, so that its motor voltage is applied again (e.g., after the system check, which
+   * sets the motor's voltage directly).
+   */
   public void resetStateMachine() {
     this.state = State.WAITING_FOR_GAME_PIECE;
+    reenterState();
   }
 
+  /**
+   * Releases the game piece in the manipulator. A request while the manipulator doesn't have a game
+   * piece is ignored; otherwise, it would release the next game piece as soon as it is collected.
+   */
   public void releaseGamePiece() {
-    releaseButtonPressed = true;
+    if (hasIndexedGamePiece()) {
+      releaseButtonPressed = true;
+    }
+  }
+
+  /** Makes the state machine enter the current state again, the next time that it runs. */
+  private void reenterState() {
+    this.lastState = State.UNINITIALIZED;
   }
 
   public boolean isIndexingGamePiece() {
@@ -365,6 +392,8 @@ public class Manipulator extends SubsystemBase {
                         false);
               }
             }))
-        .andThen(Commands.runOnce(() -> io.setManipulatorVoltage(0.0)));
+        .andThen(Commands.runOnce(() -> io.setManipulatorVoltage(0.0)))
+        // the system check sets the motor's voltage directly; enter the state machine's state again
+        .andThen(Commands.runOnce(this::resetStateMachine));
   }
 }

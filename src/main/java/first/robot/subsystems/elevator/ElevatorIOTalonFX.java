@@ -268,8 +268,8 @@ public class ElevatorIOTalonFX implements ElevatorIO {
   @Override
   public void zeroPosition() {
     // Invoking the setPosition method results in a configuration call, which may take significant
-    // time. As a workaround, we the withLimitReverseMotion decorator that is intended to be used
-    // with external hardware limit switches to reset the position.
+    // time. As a workaround, we use the withLimitReverseMotion decorator that is intended to be
+    // used with external hardware limit switches to reset the position.
     elevatorMotorLead.setControl(leadVoltageRequest.withLimitReverseMotion(true).withOutput(0.0));
   }
 

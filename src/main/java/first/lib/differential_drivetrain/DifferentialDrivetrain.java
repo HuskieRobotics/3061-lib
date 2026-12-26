@@ -135,7 +135,7 @@ public class DifferentialDrivetrain extends SubsystemBase {
 
     // update odometry
     this.odometry.updateWithTime(
-        Timer.getTimestamp(), // FIXME: verify this is the correct timestamp (timebase) to use
+        Timer.getTimestamp(), // this cycle's timestamp, in the same timebase as vision's
         Rotation2d.fromDegrees(inputs.headingDeg),
         inputs.leftPositionMeters,
         inputs.rightPositionMeters);

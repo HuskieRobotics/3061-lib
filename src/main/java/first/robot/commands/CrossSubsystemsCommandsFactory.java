@@ -12,6 +12,7 @@ import first.lib.util.SysIdRoutineChooser;
 import first.lib.vision.Vision;
 import first.robot.operator_interface.OperatorInterface;
 import first.robot.subsystems.arm.Arm;
+import first.robot.subsystems.arm.ArmConstants;
 import first.robot.subsystems.elevator.Elevator;
 import first.robot.subsystems.elevator.ElevatorConstants;
 import first.robot.subsystems.manipulator.Manipulator;
@@ -193,7 +194,8 @@ public class CrossSubsystemsCommandsFactory {
     return Commands.parallel(
             SwerveDrivetrainCommandFactory.getDefaultTeleopSwerveCommand(oi, swerveDrivetrain),
             Commands.runOnce(() -> vision.specifyCamerasToConsider(List.of(0, 1, 2, 3))),
-            Commands.runOnce(() -> arm.setAngleRotations(0.0), arm),
+            Commands.runOnce(
+                () -> arm.setAngleRotations(ArmConstants.LOWER_ANGLE_LIMIT_ROTATIONS), arm),
             Commands.runOnce(
                 () -> elevator.goToPosition(ElevatorConstants.Positions.BOTTOM), elevator),
             Commands.runOnce(manipulator::resetStateMachine, manipulator),
@@ -206,7 +208,8 @@ public class CrossSubsystemsCommandsFactory {
     return Commands.parallel(
             new ArcadeDrive(differentialDrivetrain, oi::getTranslateX, oi::getRotate),
             Commands.runOnce(() -> vision.specifyCamerasToConsider(List.of(0, 1, 2, 3))),
-            Commands.runOnce(() -> arm.setAngleRotations(0.0), arm))
+            Commands.runOnce(
+                () -> arm.setAngleRotations(ArmConstants.LOWER_ANGLE_LIMIT_ROTATIONS), arm))
         .withName("interrupt all");
   }
 
@@ -248,22 +251,18 @@ public class CrossSubsystemsCommandsFactory {
 
   private static void updatePIDConstants(Transform2d poseDifference) {
     // Update from tunable numbers
+    // each axis has its own gains (driveKi is shared), so each controller is updated only from its
+    // own axis's gains
     LoggedTunableNumber.ifChanged(
         xController.hashCode(),
-        pid -> {
-          xController.setPID(pid[0], pid[1], pid[2]);
-          yController.setPID(pid[0], pid[1], pid[2]);
-        },
+        pid -> xController.setPID(pid[0], pid[1], pid[2]),
         driveXKp,
         driveKi,
         driveXKd);
 
     LoggedTunableNumber.ifChanged(
         yController.hashCode(),
-        pid -> {
-          xController.setPID(pid[0], pid[1], pid[2]);
-          yController.setPID(pid[0], pid[1], pid[2]);
-        },
+        pid -> yController.setPID(pid[0], pid[1], pid[2]),
         driveYKp,
         driveKi,
         driveYKd);

@@ -58,12 +58,12 @@ public class Phoenix6Util {
   }
 
   /**
-   * Invokes the specified CTRE function until it is successful or the number of tries is exceeded.
-   * Sets the specified alert if the function fails.
+   * Invokes the specified CTRE function until it is successful or the number of retries is
+   * exceeded. Sets the specified alert if the function fails.
    *
    * @param function CTRE function to invoke
    * @param alert alert to set if the function fails
-   * @param numTries number of times to try the function
+   * @param numTries number of times to retry the function after its first attempt fails
    * @return true if the function was successful, false otherwise
    */
   public static boolean checkErrorAndRetry(
@@ -79,7 +79,7 @@ public class Phoenix6Util {
     if (code != StatusCode.OK) {
       alert.setText(
           "Failed to execute phoenix 6 api call after "
-              + numTries
+              + (numTries + 1)
               + " attempts. "
               + code.getDescription());
       alert.set(true);

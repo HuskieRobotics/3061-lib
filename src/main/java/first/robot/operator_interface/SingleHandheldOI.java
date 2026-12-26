@@ -61,7 +61,8 @@ public class SingleHandheldOI extends OperatorDashboard {
 
   @Override
   public Trigger getFieldRelativeButton() {
-    return b;
+    // not while Start is held, since Start + B runs a SysId routine
+    return b.and(start.negate());
   }
 
   @Override
@@ -71,7 +72,8 @@ public class SingleHandheldOI extends OperatorDashboard {
 
   @Override
   public Trigger getXStanceButton() {
-    return y;
+    // not while Start is held, since Start + Y runs a SysId routine
+    return y.and(start.negate());
   }
 
   @Override
@@ -86,7 +88,8 @@ public class SingleHandheldOI extends OperatorDashboard {
 
   @Override
   public Trigger getLock180Button() {
-    return a;
+    // not while Start is held, since Start + A runs a SysId routine
+    return a.and(start.negate());
   }
 
   @Override

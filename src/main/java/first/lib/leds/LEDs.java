@@ -41,7 +41,7 @@ import org.wpilib.util.Color8Bit;
  * highest-priority requested state is displayed. Each state is displayed with one of WPILib's
  * {@link LEDPattern}s, which are applied to a section of the strip through {@link LEDReader} and
  * {@link LEDWriter} views. So, the same patterns work for any LED hardware that implements {@link
- * #setLEDBuffer(int, Color)} and {@link #getColor(int)}.
+ * #setLEDBuffer(int, int, int, int)} and {@link #getColor(int)}.
  */
 public abstract class LEDs extends SubsystemBase {
 
@@ -407,7 +407,17 @@ public abstract class LEDs extends SubsystemBase {
 
   protected abstract void updateLEDs();
 
-  protected abstract void setLEDBuffer(int index, Color color);
+  /**
+   * Sets the color of the specified LED in the buffer that is sent to the LEDs. The color is given
+   * as its components, rather than as a Color, so that setting every LED each iteration doesn't
+   * create an object for each one.
+   *
+   * @param index the index of the LED
+   * @param red the red component of the color (0 to 255)
+   * @param green the green component of the color (0 to 255)
+   * @param blue the blue component of the color (0 to 255)
+   */
+  protected abstract void setLEDBuffer(int index, int red, int green, int blue);
 
   public abstract Color8Bit getColor(int index);
 
@@ -501,7 +511,7 @@ public abstract class LEDs extends SubsystemBase {
 
     @Override
     public void setRGB(int index, int r, int g, int b) {
-      setLEDBuffer(start + index, new Color(r, g, b));
+      setLEDBuffer(start + index, r, g, b);
     }
   }
 

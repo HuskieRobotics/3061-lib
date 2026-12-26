@@ -123,15 +123,15 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
 
   private FollowPathV2.Builder pathBuilder;
 
-  private boolean isFieldRelative = true;
+  private boolean fieldRelativeEnabled = true;
   private boolean isTranslationSlowMode = false;
   private boolean isRotationSlowMode = false;
   private double slowModeMultiplier = RobotConfig.getInstance().getRobotSlowModeMultiplier();
 
-  // set to true upon construction to trigger disabling break mode shortly after the code starts
+  // set to true upon construction to trigger disabling brake mode shortly after the code starts
   private boolean brakeMode = true;
   private Timer brakeModeTimer = new Timer();
-  private static final double BREAK_MODE_DELAY_SEC = 10.0;
+  private static final double BRAKE_MODE_DELAY_SEC = 10.0;
 
   private SlewRateLimiter xFilter =
       new SlewRateLimiter(RobotConfig.getInstance().getRobotMaxAccelerationWhenLimitedMPSPS());
@@ -193,8 +193,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * grips carpet with a coefficient of friction of about 2.25 (Spectrum 3847's tilt-table test), so
    * the motors are the limit: at the 60 A slip current (SwerveConstants.DRIVE_PEAK_CURRENT_LIMIT),
    * four Kraken X60s at the MK5n R2 ratio accelerate Savanna (62 kg) at about 0.94 g. So more than
-   * IMPACT_THRESHOLD_G must come from outside the robot: a collision, a wall, or a field element. If
-   * the slip current is raised past about 96 A, the drivetrain alone could reach the threshold.
+   * IMPACT_THRESHOLD_G must come from outside the robot: a collision, a wall, or a field element.
+   * If the slip current is raised past about 96 A, the drivetrain alone could reach the threshold.
    * An impact ends when the acceleration falls below IMPACT_END_G, which keeps a single, ringing
    * impact from being counted more than once.
    */
@@ -266,8 +266,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private final SysIdRoutine sysIdRoutineTranslationCurrent =
       new SysIdRoutine(
           new SysIdRoutine.Config(
-              Volts.of(10).per(Second), // Use ramp rate of 5 A/s
-              Volts.of(20), // Use dynamic step of 10 A
+              Volts.of(10).per(Second), // Use ramp rate of 10 A/s
+              Volts.of(20), // Use dynamic step of 20 A
               Seconds.of(5), // Use timeout of 5 seconds
               // Log state with SignalLogger class
               state -> SignalLogger.writeString("SysId_State", state.toString())),
@@ -305,8 +305,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   private final SysIdRoutine sysIdRoutineSteerCurrent =
       new SysIdRoutine(
           new SysIdRoutine.Config(
-              Volts.of(10).per(Second), // Use ramp rate of 5 A/s
-              Volts.of(20), // Use dynamic step of 10 A
+              Volts.of(10).per(Second), // Use ramp rate of 10 A/s
+              Volts.of(20), // Use dynamic step of 20 A
               Seconds.of(5), // Use timeout of 5 seconds
               // Log state with SignalLogger class
               state -> SignalLogger.writeString("SysId_State", state.toString())),
@@ -321,7 +321,8 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   /*
    * SysId routine for characterizing rotation.
    * This is used to find PID gains for the FieldCentricFacingAngle HeadingController.
-   * See the documentation of SwerveRequest.SysIdSwerveRotation for info on importing the log to SysId.
+   * See the documentation of SwerveRequest.SysIdSwerveRotation for info on importing the log to
+   * SysId.
    */
   private final SysIdRoutine sysIdRoutineRotation =
       new SysIdRoutine(
@@ -423,11 +424,9 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
   }
 
   /**
-   * Applies the specified robot-relative velocities to the drivetrain along with the specified feed
-   * forward forces.
+   * Applies the specified robot-relative velocities to the drivetrain, without feed forward forces.
    *
    * @param chassisVelocities the robot-relative velocities of the robot
-   * @param feedforwards the feed forward forces to apply
    */
   public void applyRobotVelocities(ChassisVelocities chassisVelocities) {
 
@@ -622,7 +621,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * @param yVelocityMPS the desired velocity in the y direction (m/s)
    * @param rotationalVelocityRadiansPerSecond the desired rotational velocity (rad/s)
    * @param isOpenLoop true for open-loop control; false for closed-loop control
-   * @param isFieldRelative true to for field-relative motion; false, for robot-relative
+   * @param isFieldRelative true for field-relative motion; false, for robot-relative
    */
   public void drive(
       double xVelocityMPS,
@@ -1183,7 +1182,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * @return true if field relative mode is enabled
    */
   public boolean getFieldRelative() {
-    return isFieldRelative;
+    return fieldRelativeEnabled;
   }
 
   /**
@@ -1191,7 +1190,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * robot in the frame of reference of the field.
    */
   public void enableFieldRelative() {
-    this.isFieldRelative = true;
+    this.fieldRelativeEnabled = true;
   }
 
   /**
@@ -1199,7 +1198,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
    * robot in the frame of reference of the robot.
    */
   public void disableFieldRelative() {
-    this.isFieldRelative = false;
+    this.fieldRelativeEnabled = false;
   }
 
   /**
@@ -1318,7 +1317,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
       }
       brakeModeTimer.restart();
 
-    } else if (!RobotBase.isEnabled()) {
+    } else {
       boolean stillMoving = false;
       double velocityLimit = RobotConfig.getInstance().getRobotMaxCoastVelocityMPS();
       if (Math.abs(this.inputs.drivetrain.measuredChassisVelocities.vx) > velocityLimit
@@ -1327,7 +1326,7 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
         brakeModeTimer.restart();
       }
 
-      if (brakeMode && !stillMoving && brakeModeTimer.hasElapsed(BREAK_MODE_DELAY_SEC)) {
+      if (brakeMode && !stillMoving && brakeModeTimer.hasElapsed(BRAKE_MODE_DELAY_SEC)) {
         brakeMode = false;
         setBrakeMode(false, false);
       }
@@ -1430,32 +1429,51 @@ public class SwerveDrivetrain extends SubsystemBase implements CustomPoseEstimat
     return this.driveToPoseCanceled;
   }
 
+  /**
+   * Returns true if the robot is tilted (i.e., its roll or pitch is more than TILT_THRESHOLD_DEG).
+   *
+   * @return true if the robot is tilted
+   */
   public boolean isTilted() {
-    boolean isTilted =
-        this.inputs.drivetrain.rollDeg > TILT_THRESHOLD_DEG
-            || this.inputs.drivetrain.rollDeg < -TILT_THRESHOLD_DEG
-            || this.inputs.drivetrain.pitchDeg > TILT_THRESHOLD_DEG
-            || this.inputs.drivetrain.pitchDeg < -TILT_THRESHOLD_DEG;
-    if (isTilted) {
-      LEDs.getInstance().requestState(LEDs.States.UNTILTING_ROBOT);
-    }
-
-    return isTilted;
+    return Math.abs(this.inputs.drivetrain.rollDeg) > TILT_THRESHOLD_DEG
+        || Math.abs(this.inputs.drivetrain.pitchDeg) > TILT_THRESHOLD_DEG;
   }
 
+  /**
+   * Drives the robot downhill, relative to the robot, to bring a tilted robot back onto the floor,
+   * and shows on the LEDs that the robot is untilting.
+   */
   public void untilt() {
-    double rollRad = UnitConversions.degreesToRadians(this.inputs.drivetrain.rollDeg);
-    double pitchRad = UnitConversions.degreesToRadians(this.inputs.drivetrain.pitchDeg);
+    LEDs.getInstance().requestState(LEDs.States.UNTILTING_ROBOT);
 
-    double gravityX =
-        (9.8 * Math.cos(pitchRad) * Math.cos(rollRad) * Math.sin(pitchRad) * Math.cos(pitchRad));
-    double gravityY = (-9.8 * Math.cos(pitchRad) * Math.cos(rollRad) * Math.sin(rollRad));
+    Rotation2d downhill =
+        getDownhillDirection(this.inputs.drivetrain.rollDeg, this.inputs.drivetrain.pitchDeg);
+    this.drive(
+        UNTILT_VELOCITY_MPS * downhill.getCos(),
+        UNTILT_VELOCITY_MPS * downhill.getSin(),
+        0.0,
+        false,
+        false);
+  }
 
-    double heading = Math.atan2(gravityY, gravityX);
-    double xVelocity = UNTILT_VELOCITY_MPS * (Math.cos(heading));
-    double yVelocity = UNTILT_VELOCITY_MPS * (Math.sin(heading));
-
-    this.drive(xVelocity, yVelocity, 0.0, false, false);
+  /**
+   * Returns the direction, relative to the robot, that is downhill for a robot tilted by the
+   * specified roll and pitch: the direction of gravity projected onto the robot's x-y plane.
+   *
+   * <p>The roll and pitch are the gyro's Euler angles, which rotate the robot by its yaw, then its
+   * pitch, then its roll (as WPILib's Rotation3d does). Rotating gravity, (0, 0, -g), from the
+   * field's frame into the robot's frame gives (g sin(pitch), -g sin(roll) cos(pitch), -g cos(roll)
+   * cos(pitch)); the yaw doesn't matter, since it rotates about gravity.
+   *
+   * @param rollDeg the robot's roll (degrees)
+   * @param pitchDeg the robot's pitch (degrees)
+   * @return the downhill direction, relative to the robot
+   */
+  static Rotation2d getDownhillDirection(double rollDeg, double pitchDeg) {
+    double rollRad = UnitConversions.degreesToRadians(rollDeg);
+    double pitchRad = UnitConversions.degreesToRadians(pitchDeg);
+    return Rotation2d.fromRadians(
+        Math.atan2(-Math.sin(rollRad) * Math.cos(pitchRad), Math.sin(pitchRad)));
   }
 
   // method to convert swerve module number to location

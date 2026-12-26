@@ -422,8 +422,8 @@ public class RobotContainer {
   }
 
   /**
-   * Check if the alliance color has changed; if so, update the vision subsystem and Field2d
-   * singleton.
+   * Check if the alliance color has changed; if so, update the Field2d singleton, which the rest of
+   * the code asks for the alliance.
    */
   public void checkAllianceColor() {
     Optional<Alliance> alliance = MatchState.getAlliance();

@@ -12,9 +12,10 @@ import first.lib.util.LoggedTunableNumber;
 import first.lib.util.MathUtils;
 import first.lib.util.SysIdRoutineChooser;
 import first.robot.subsystems.elevator.ElevatorConstants.Positions;
+import java.util.EnumMap;
+import java.util.Map;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.sysid.SysIdRoutine;
@@ -58,7 +59,9 @@ public class Elevator extends SubsystemBase {
   private CurrentSpikeDetector jamDetector =
       new CurrentSpikeDetector(JAMMED_CURRENT_AMPS, JAMMED_TIME_THRESHOLD_SECONDS);
 
-  private final Debouncer atSetpointDebouncer = new Debouncer(0.1);
+  // one debouncer for each position, since whether the elevator is at one position says nothing
+  // about whether it is at another
+  private final Map<Positions, Debouncer> atPositionDebouncers = new EnumMap<>(Positions.class);
 
   // When initially testing a mechanism, it is best to manually provide a voltage or current to
   // verify the mechanical functionality. At times, this can be done via Phoenix Tuner. However,
@@ -93,6 +96,25 @@ public class Elevator extends SubsystemBase {
 
     io.zeroPosition();
 
+    for (Positions position : Positions.values()) {
+      atPositionDebouncers.put(position, new Debouncer(0.1));
+    }
+
+    // When a jam is detected, stop the elevator and show the jam on the LEDs. The trigger schedules
+    // the command once for each jam; the jam detector reports a jam for as long as it lasts, and
+    // scheduling the command every iteration would interrupt every other command that uses the
+    // elevator, including the manual control that the alert asks the operator to use. We don't
+    // directly stop the elevator using the io object as that won't interrupt commands that are
+    // currently using the elevator.
+    jamDetector
+        .asTrigger()
+        .onTrue(
+            Commands.sequence(
+                    Commands.runOnce(() -> elevatorIO.setMotorVoltage(0.0), this),
+                    Commands.run(() -> LEDs.getInstance().requestState(LEDs.States.ELEVATOR_JAMMED))
+                        .withTimeout(1.0))
+                .withName("stop elevator jammed"));
+
     // Register this subsystem's SysId routine with the SysIdRoutineChooser. This lists the
     // routine as a utility opmode on the Driver Station.
     SysIdRoutineChooser.getInstance().addOption("Elevator Voltage", sysIdRoutine);
@@ -110,25 +132,11 @@ public class Elevator extends SubsystemBase {
     // done for convenience as additional values can always be logged when replaying a log file.
     Logger.recordOutput(SUBSYSTEM_NAME + "/targetPosition", targetPosition);
 
-    // The elevator is considered jammed if the current consistently exceeds a threshold. We feed
-    // the current through a linear filter to exclude current spikes that would certainly be present
-    // when the elevator initiates motion. If a jam is detected, we schedule a command to stop the
-    // elevator, request a jammed state on the LEDs, and generate an alert. We don't directly stop
-    // the elevator using the io object as that won't interrupt commands that are currently using
-    // the elevator.
-    if (jamDetector.update(Math.abs(inputs.statorCurrentLead))) {
-      CommandScheduler.getInstance()
-          .schedule(
-              Commands.sequence(
-                      Commands.runOnce(() -> elevatorIO.setMotorVoltage(0.0), this),
-                      Commands.run(
-                              () -> LEDs.getInstance().requestState(LEDs.States.ELEVATOR_JAMMED))
-                          .withTimeout(1.0))
-                  .withName("stop elevator jammed"));
-      jammedAlert.set(true);
-    } else {
-      jammedAlert.set(false);
-    }
+    // The elevator is considered jammed if the current exceeds JAMMED_CURRENT_AMPS for longer than
+    // JAMMED_TIME_THRESHOLD_SECONDS, which excludes the current spikes that are certainly present
+    // when the elevator starts to move. A jam stops the elevator (refer to the constructor) and
+    // raises an alert.
+    jammedAlert.set(jamDetector.update(Math.abs(inputs.statorCurrentLead)));
 
     // If the testing mode is enabled, set either the position (if not zero) or apply the
     // specified voltage (if not zero).
@@ -148,10 +156,10 @@ public class Elevator extends SubsystemBase {
   // While we cannot use subtypes of Measure in the inputs class due to logging limitations, we do
   // strive to use them (e.g., Distance) throughout the rest of the code to mitigate bugs due to
   // unit mismatches.
-  private double positionToDistanceMeters(Positions reefBranch) {
+  private double positionToDistanceMeters(Positions position) {
     double height;
 
-    switch (reefBranch) {
+    switch (position) {
       case BOTTOM:
         height = BOTTOM_HEIGHT_METERS;
         break;
@@ -172,11 +180,13 @@ public class Elevator extends SubsystemBase {
   }
 
   public boolean isAtPosition(Positions position) {
-    return atSetpointDebouncer.calculate(
-        MathUtils.isNear(
-            getPositionMeters(),
-            positionToDistanceMeters(position),
-            LINEAR_POSITION_TOLERANCE_METERS));
+    return atPositionDebouncers
+        .get(position)
+        .calculate(
+            MathUtils.isNear(
+                getPositionMeters(),
+                positionToDistanceMeters(position),
+                LINEAR_POSITION_TOLERANCE_METERS));
   }
 
   public Command getElevatorSystemCheckCommand() {

@@ -145,14 +145,16 @@ public class Arm extends SubsystemBase {
   }
 
   private void checkAngleRotations(double targetPositionRotations) {
-    if (MathUtils.isNear(
-        this.inputs.positionRotations, targetPositionRotations, ANGLE_TOLERANCE_ROTATIONS))
+    // a fault if the arm didn't reach the target angle
+    if (!MathUtils.isNear(
+        this.inputs.positionRotations, targetPositionRotations, ANGLE_TOLERANCE_ROTATIONS)) {
       FaultReporter.getInstance()
           .addFault(
               SUBSYSTEM_NAME,
-              "Shooter angle is out of tolerance, should be "
+              "Arm angle is out of tolerance, should be "
                   + targetPositionRotations
                   + " but is "
                   + this.inputs.positionRotations);
+    }
   }
 }
