@@ -3,6 +3,14 @@
     "visible": true
   },
   "HALProvider": {
+    "Addressable LEDs": {
+      "0": {
+        "columns": 26
+      },
+      "window": {
+        "visible": true
+      }
+    },
     "Other Devices": {
       "window": {
         "visible": false
@@ -28,7 +36,12 @@
   "NTProvider": {
     "types": {
       "/AdvantageKit/RealOutputs/AlertGroups/AdvantageKit": "Alerts",
+      "/AdvantageKit/RealOutputs/AlertGroups/DriverStation": "Alerts",
+      "/AdvantageKit/RealOutputs/AlertGroups/PathPlanner": "Alerts",
+      "/AdvantageKit/RealOutputs/AlertGroups/Tunables": "Alerts",
       "/AdvantageKit/RealOutputs/Alerts": "Alerts",
+      "/AdvantageKit/RealOutputs/Visualization/Climber": "Mechanism2d",
+      "/AdvantageKit/RealOutputs/Visualization/Intake": "Mechanism2d",
       "/DriverStation": "DriverStation"
     }
   },
@@ -46,6 +59,12 @@
         }
       }
     }
+  },
+  "NetworkTables Info": {
+    "Connections": {
+      "open": true
+    },
+    "visible": true
   },
   "Plot": {
     "Plot <0>": {

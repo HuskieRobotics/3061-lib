@@ -1,39 +1,73 @@
 {
   "Docking": {
     "Data": [
-      "DockNode        ID=0x00000001 Pos=14,36 Size=1083,427 Split=Y",
-      "DockNode      ID=0x0000000B Parent=0x00000001 SizeRef=1129,187 Split=X",
+      "DockNode          ID=0x00000001 Pos=6,29 Size=1096,628 Split=Y",
+      "DockNode        ID=0x00000007 Parent=0x00000001 SizeRef=1096,420 Split=Y",
+      "DockNode      ID=0x0000000B Parent=0x00000007 SizeRef=1129,184 Split=X",
       "DockNode    ID=0x00000005 Parent=0x0000000B SizeRef=231,178 Split=X",
       "DockNode  ID=0x00000002 Parent=0x00000005 SizeRef=261,164 Selected=0x8159FCF6",
       "DockNode  ID=0x00000003 Parent=0x00000005 SizeRef=297,164 Selected=0xCB705C5C",
       "DockNode    ID=0x00000004 Parent=0x0000000B SizeRef=227,178 Selected=0xFE77D5E9",
-      "DockNode      ID=0x00000009 Parent=0x00000001 SizeRef=1129,236 Split=X",
+      "DockNode      ID=0x00000009 Parent=0x00000007 SizeRef=1129,232 Split=X",
       "DockNode    ID=0x0000000A Parent=0x00000009 SizeRef=194,228 Selected=0x37499205",
-      "DockNode    ID=0x00000006 Parent=0x00000009 SizeRef=920,228 Selected=0xD3D0A562"
+      "DockNode    ID=0x00000006 Parent=0x00000009 SizeRef=920,228 Selected=0xD3D0A562",
+      "DockNode        ID=0x00000008 Parent=0x00000001 SizeRef=1096,204 Split=X Selected=0xD9411D1F",
+      "DockNode      ID=0x0000000C Parent=0x00000008 SizeRef=341,192 Selected=0xD9411D1F",
+      "DockNode      ID=0x0000000D Parent=0x00000008 SizeRef=751,192 Selected=0x17577C18"
     ]
   },
   "MainWindow": {
     "GLOBAL": {
       "font": "Roboto Regular",
       "fps": "120",
-      "height": "484",
+      "height": "667",
       "maximized": "0",
       "style": "0",
       "userScaling": "100",
-      "width": "1117",
-      "xpos": "160",
-      "ypos": "85"
+      "width": "1111",
+      "xpos": "196",
+      "ypos": "71"
     }
   },
   "Table": {
+    "0x0E9D3F18,2": {
+      "Column 0  Weight": "1.0000",
+      "Column 1  Width": "36",
+      "RefScale": "13"
+    },
+    "0x29D43C4F,2": {
+      "Column 0  Weight": "1.0000",
+      "Column 1  Width": "36",
+      "RefScale": "13"
+    },
+    "0x34AF80B8,2": {
+      "Column 0  Weight": "1.0000",
+      "Column 1  Width": "36",
+      "RefScale": "13"
+    },
+    "0x48040D35,4": {
+      "Column 0  Weight": "1.0000",
+      "Column 1  Weight": "1.0000",
+      "Column 2  Weight": "1.0000",
+      "Column 3  Weight": "1.0000"
+    },
+    "0x70811F92,2": {
+      "Column 0  Weight": "1.0000",
+      "Column 1  Width": "36",
+      "RefScale": "13"
+    },
     "0xED901DC8,2": {
+      "RefScale": "13"
+    },
+    "0xFF18A4E5,2": {
+      "Column 0  Weight": "1.0000",
+      "Column 1  Width": "36",
       "RefScale": "13"
     }
   },
   "Window": {
     "##MainMenuBar": {
       "Collapsed": "0",
-      "Pos": "0,0",
       "Size": "1117,21"
     },
     "/AdvantageKit/RealOutputs/Alerts": {
@@ -41,17 +75,23 @@
       "Pos": "60,60",
       "Size": "300,150"
     },
+    "Addressable LEDs": {
+      "Collapsed": "0",
+      "DockId": "0x0000000C,0",
+      "Pos": "6,453",
+      "Size": "341,204"
+    },
     "Alerts": {
       "Collapsed": "0",
       "DockId": "0x00000004,1",
-      "Pos": "562,36",
-      "Size": "535,187"
+      "Pos": "561,29",
+      "Size": "541,184"
     },
     "DS": {
       "Collapsed": "0",
       "DockId": "0x00000003,0",
-      "Pos": "271,36",
-      "Size": "287,187"
+      "Pos": "266,29",
+      "Size": "291,184"
     },
     "Debug##Default": {
       "Collapsed": "0",
@@ -61,14 +101,14 @@
     "Display": {
       "Collapsed": "0",
       "DockId": "0x00000004,0",
-      "Pos": "562,36",
-      "Size": "535,187"
+      "Pos": "561,29",
+      "Size": "541,184"
     },
     "Joysticks": {
       "Collapsed": "0",
       "DockId": "0x00000006,0",
-      "Pos": "206,227",
-      "Size": "891,236"
+      "Pos": "200,217",
+      "Size": "902,232"
     },
     "Keyboard 0 Settings": {
       "Collapsed": "0",
@@ -83,13 +123,14 @@
     "NetworkTables": {
       "Collapsed": "0",
       "DockId": "0x00000006,1",
-      "Pos": "206,227",
-      "Size": "891,236"
+      "Pos": "200,217",
+      "Size": "902,232"
     },
     "NetworkTables Info": {
       "Collapsed": "0",
-      "Pos": "367,111",
-      "Size": "750,145"
+      "DockId": "0x0000000D,0",
+      "Pos": "351,453",
+      "Size": "751,204"
     },
     "Other Devices": {
       "Collapsed": "0",
@@ -104,14 +145,14 @@
     "Robot State": {
       "Collapsed": "0",
       "DockId": "0x00000002,0",
-      "Pos": "14,36",
-      "Size": "253,187"
+      "Pos": "6,29",
+      "Size": "256,184"
     },
     "System Joysticks": {
       "Collapsed": "0",
       "DockId": "0x0000000A,0",
-      "Pos": "14,227",
-      "Size": "188,236"
+      "Pos": "6,217",
+      "Size": "190,232"
     },
     "Systemcore": {
       "Collapsed": "0",
@@ -121,7 +162,7 @@
     "Timing": {
       "Collapsed": "0",
       "Pos": "39,200",
-      "Size": "337,156"
+      "Size": "337,219"
     }
   }
 }
