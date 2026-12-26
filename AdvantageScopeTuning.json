@@ -13,15 +13,14 @@
             "/NetworkInputs/SmartDashboard",
             "/RealOutputs/DriveToPose/pose difference (target frame)",
             "/RealOutputs/DriveToPose/pose difference (target frame)/translation",
-            "/RealOutputs/Vision/3",
-            "/RealOutputs/Vision/2",
-            "/RealOutputs/Vision/1",
-            "/RealOutputs/Vision/0",
-            "/RealOutputs/Vision/0/CameraPoses",
+            "/RealOutputs/Vision/FL",
+            "/RealOutputs/Vision/FR",
+            "/RealOutputs/Vision/BL",
+            "/RealOutputs/Vision/BR",
             "/RealOutputs/DriveToPose/pose difference (field frame)",
             "/RealOutputs/DriveToPose/pose difference (field frame)/translation",
-            "/NetworkInputs/Tuning",
-            "/NetworkInputs/Tuning/Drivetrain",
+            "/TunableInputs/Tuning",
+            "/TunableInputs/Tuning/Drivetrain",
             "/RealOutputs/PathFollowing/currentPose/translation",
             "/RealOutputs/PathFollowing/targetPose/translation",
             "/RealOutputs/PathFollowing/currentPose/rotation",
@@ -31,7 +30,7 @@
             "/RealOutputs/RobotOdometry/visionPoseDiff/rotation",
             "/RealOutputs/Drivetrain/Pose/translation",
             "/RealOutputs/FollowPath",
-            "/Drivetrain/MeasuredChassisSpeeds",
+            "/Drivetrain/MeasuredChassisVelocities",
             "/Drivetrain",
             "/Drivetrain/SwerveModulePositions/0",
             "/RealOutputs/Drivetrain",
@@ -41,14 +40,14 @@
           ]
         },
         "tabs": {
-          "selected": 10,
+          "selected": 1,
           "tabs": [
             {
               "type": 0,
               "title": "",
               "controller": null,
               "controllerUUID": "g1xfc0hlbypfmgph7h2r8w0kzq6075b4",
-              "renderer": "",
+              "renderer": "/",
               "controlsHeight": 0
             },
             {
@@ -66,9 +65,9 @@
                     }
                   },
                   {
-                    "type": "swerveStates",
-                    "logKey": "/Drivetrain/SwerveMeasuredStates",
-                    "logType": "SwerveModuleState[]",
+                    "type": "swerveModuleVelocities",
+                    "logKey": "/Drivetrain/SwerveMeasuredVelocities",
+                    "logType": "SwerveModuleVelocity[]",
                     "visible": true,
                     "options": {
                       "color": "#ff0000",
@@ -165,7 +164,15 @@
                 "size": "medium"
               },
               "controllerUUID": "oup5f5d8axykrxu8ikwgu96eq703vblm",
-              "renderer": null,
+              "renderer": {
+                "zoom": 1,
+                "pan": [
+                  0,
+                  -38.08662175168431
+                ],
+                "trackingMode": 0,
+                "isFTC": false
+              },
               "controlsHeight": 200
             },
             {
@@ -245,15 +252,6 @@
                     "options": {
                       "color": "#858584"
                     }
-                  },
-                  {
-                    "type": "stripes",
-                    "logKey": "/NetworkInputs/SmartDashboard/Auto Routine",
-                    "logType": "String",
-                    "visible": true,
-                    "options": {
-                      "color": "#3b875a"
-                    }
                   }
                 ],
                 "leftLockedRange": null,
@@ -267,7 +265,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "8aqf7zbmhu54bmcp5zeihaabolheitvs",
               "renderer": null,
@@ -340,15 +339,6 @@
                     "options": {
                       "color": "#c0b487"
                     }
-                  },
-                  {
-                    "type": "stripes",
-                    "logKey": "/NetworkInputs/SmartDashboard/Auto Routine",
-                    "logType": "String",
-                    "visible": true,
-                    "options": {
-                      "color": "#858584"
-                    }
                   }
                 ],
                 "leftLockedRange": null,
@@ -362,7 +352,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "4unlqp8e4cazk15q49uf64l8wdmsbckm",
               "renderer": null,
@@ -396,17 +387,7 @@
                     }
                   }
                 ],
-                "discreteSources": [
-                  {
-                    "type": "stripes",
-                    "logKey": "/NetworkInputs/SmartDashboard/Auto Routine",
-                    "logType": "String",
-                    "visible": true,
-                    "options": {
-                      "color": "#af2437"
-                    }
-                  }
-                ],
+                "discreteSources": [],
                 "leftLockedRange": null,
                 "rightLockedRange": null,
                 "leftUnitConversion": {
@@ -418,7 +399,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "0br7ox48jcfudbt0nodfjh2tjzo59nju",
               "renderer": null,
@@ -440,24 +422,96 @@
                   },
                   {
                     "type": "ghost",
-                    "logKey": "/RealOutputs/Vision/0/RobotToCameraPose",
+                    "logKey": "/RealOutputs/Vision/FL/RobotToCameraPose",
                     "logType": "Pose3d",
                     "visible": true,
                     "options": {
                       "model": "3061 (2025)",
-                      "color": "#00ff00"
+                      "color": "#2b66a2"
                     }
                   },
                   {
                     "type": "axes",
-                    "logKey": "/RealOutputs/Vision/0/CameraPoses/0",
+                    "logKey": "/RealOutputs/Vision/FL/CameraPoses/0",
                     "logType": "Pose3d",
                     "visible": true,
                     "options": {}
                   },
                   {
                     "type": "axes",
-                    "logKey": "/RealOutputs/Vision/0/RobotToCameraTransform",
+                    "logKey": "/RealOutputs/Vision/FL/RobotToCameraTransform",
+                    "logType": "Transform3d",
+                    "visible": true,
+                    "options": {}
+                  },
+                  {
+                    "type": "ghost",
+                    "logKey": "/RealOutputs/Vision/FR/RobotToCameraPose",
+                    "logType": "Pose3d",
+                    "visible": true,
+                    "options": {
+                      "model": "3061 (2025)",
+                      "color": "#e5b31b"
+                    }
+                  },
+                  {
+                    "type": "axes",
+                    "logKey": "/RealOutputs/Vision/FR/CameraPoses/0",
+                    "logType": "Pose3d",
+                    "visible": true,
+                    "options": {}
+                  },
+                  {
+                    "type": "axes",
+                    "logKey": "/RealOutputs/Vision/FR/RobotToCameraTransform",
+                    "logType": "Transform3d",
+                    "visible": true,
+                    "options": {}
+                  },
+                  {
+                    "type": "ghost",
+                    "logKey": "/RealOutputs/Vision/BL/RobotToCameraPose",
+                    "logType": "Pose3d",
+                    "visible": true,
+                    "options": {
+                      "model": "3061 (2025)",
+                      "color": "#af2437"
+                    }
+                  },
+                  {
+                    "type": "axes",
+                    "logKey": "/RealOutputs/Vision/BL/CameraPoses/0",
+                    "logType": "Pose3d",
+                    "visible": true,
+                    "options": {}
+                  },
+                  {
+                    "type": "axes",
+                    "logKey": "/RealOutputs/Vision/BL/RobotToCameraTransform",
+                    "logType": "Transform3d",
+                    "visible": true,
+                    "options": {}
+                  },
+                  {
+                    "type": "ghost",
+                    "logKey": "/RealOutputs/Vision/BR/RobotToCameraPose",
+                    "logType": "Pose3d",
+                    "visible": true,
+                    "options": {
+                      "model": "3061 (2025)",
+                      "color": "#80588e"
+                    }
+                  },
+                  {
+                    "type": "axes",
+                    "logKey": "/RealOutputs/Vision/BR/CameraPoses/0",
+                    "logType": "Pose3d",
+                    "visible": true,
+                    "options": {}
+                  },
+                  {
+                    "type": "axes",
+                    "logKey": "/RealOutputs/Vision/BR/RobotToCameraTransform",
                     "logType": "Transform3d",
                     "visible": true,
                     "options": {}
@@ -570,7 +624,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "4vor1uslaxef3p313be3aft204jp3hqm",
               "renderer": null,
@@ -664,7 +719,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "vqxs868d609podcei60xcc0uwmzifcc0",
               "renderer": null,
@@ -672,7 +728,7 @@
             },
             {
               "type": 3,
-              "title": "3D Field",
+              "title": "",
               "controller": {
                 "sources": [
                   {
@@ -681,7 +737,7 @@
                     "logType": "Pose2d",
                     "visible": true,
                     "options": {
-                      "model": "3061 (2025)"
+                      "model": "3061 Practice (2026)"
                     }
                   },
                   {
@@ -695,9 +751,9 @@
                     }
                   },
                   {
-                    "type": "swerveStates",
-                    "logKey": "/Drivetrain/SwerveMeasuredStates",
-                    "logType": "SwerveModuleState[]",
+                    "type": "swerveModuleVelocities",
+                    "logKey": "/Drivetrain/SwerveMeasuredVelocities",
+                    "logType": "SwerveModuleVelocity[]",
                     "visible": true,
                     "options": {
                       "color": "#ff0000",
@@ -710,7 +766,7 @@
                     "logType": "Pose3d[]",
                     "visible": true,
                     "options": {
-                      "variant": "frc-36h11"
+                      "variant": "36h11-6.5in"
                     }
                   },
                   {
@@ -719,8 +775,9 @@
                     "logType": "Pose3d[]",
                     "visible": true,
                     "options": {
-                      "model": "3061 (2025)",
-                      "color": "#00ff00"
+                      "model": "3061 Practice (2026)",
+                      "color": "#00ff00",
+                      "fadeOut": "off"
                     }
                   },
                   {
@@ -729,7 +786,7 @@
                     "logType": "Pose3d[]",
                     "visible": true,
                     "options": {
-                      "model": "3061 (2025)",
+                      "model": "3061 Practice (2026)",
                       "color": "#ff0000"
                     }
                   },
@@ -739,7 +796,7 @@
                     "logType": "Pose2d",
                     "visible": true,
                     "options": {
-                      "model": "3061 (2025)",
+                      "model": "3061 Practice (2026)",
                       "color": "#ff8c00"
                     }
                   }
@@ -803,7 +860,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "u87hzc66ma690aubo7wrjwuyvvmu7ti6",
               "renderer": null,
@@ -829,8 +887,8 @@
                 "discreteSources": [
                   {
                     "type": "stripes",
-                    "logKey": "/DriverStation/Autonomous",
-                    "logType": "Boolean",
+                    "logKey": "/DriverStation/RobotMode",
+                    "logType": "String",
                     "visible": true,
                     "options": {
                       "color": "#af2437"
@@ -857,7 +915,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "sqcom51jzl450x6b14m4q9a6v3vdfn5m",
               "renderer": null,
@@ -867,42 +926,12 @@
               "type": 1,
               "title": "steer PID tuning",
               "controller": {
-                "leftSources": [
-                  {
-                    "type": "stepped",
-                    "logKey": "/Drivetrain/AverageSwerveMeasuredAngle/value",
-                    "logType": "Number",
-                    "visible": true,
-                    "options": {
-                      "color": "#2b66a2",
-                      "size": "normal"
-                    }
-                  },
-                  {
-                    "type": "stepped",
-                    "logKey": "/Drivetrain/AverageSwerveReferenceAngle/value",
-                    "logType": "Number",
-                    "visible": true,
-                    "options": {
-                      "color": "#e5b31b",
-                      "size": "normal"
-                    }
-                  }
-                ],
+                "leftSources": [],
                 "rightSources": [],
                 "discreteSources": [
                   {
                     "type": "stripes",
-                    "logKey": "/NetworkInputs/SmartDashboard/Auto Routine",
-                    "logType": "String",
-                    "visible": true,
-                    "options": {
-                      "color": "#af2437"
-                    }
-                  },
-                  {
-                    "type": "stripes",
-                    "logKey": "/NetworkInputs/Tuning/Drivetrain/TurnKp",
+                    "logKey": "/TunableInputs/Tuning/Drivetrain/TurnKp",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -920,8 +949,8 @@
                   },
                   {
                     "type": "stripes",
-                    "logKey": "/DriverStation/Autonomous",
-                    "logType": "Boolean",
+                    "logKey": "/DriverStation/RobotMode",
+                    "logType": "String",
                     "visible": true,
                     "options": {
                       "color": "#c0b487"
@@ -939,7 +968,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "ox4tdw0zomyyt2zqhvxntdcdyytc4yfo",
               "renderer": null,
@@ -975,16 +1005,7 @@
                 "discreteSources": [
                   {
                     "type": "stripes",
-                    "logKey": "/NetworkInputs/SmartDashboard/Auto Routine",
-                    "logType": "String",
-                    "visible": true,
-                    "options": {
-                      "color": "#2b66a2"
-                    }
-                  },
-                  {
-                    "type": "stripes",
-                    "logKey": "/NetworkInputs/Tuning/Drivetrain/DriveKp",
+                    "logKey": "/TunableInputs/Tuning/Drivetrain/DriveKp",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1002,8 +1023,8 @@
                   },
                   {
                     "type": "stripes",
-                    "logKey": "/DriverStation/Autonomous",
-                    "logType": "Boolean",
+                    "logKey": "/DriverStation/RobotMode",
+                    "logType": "String",
                     "visible": true,
                     "options": {
                       "color": "#80588e"
@@ -1021,7 +1042,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "cqxc48r9cdn5v0l7xtf9ntfsqkwn1c40",
               "renderer": null,
@@ -1067,7 +1089,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "fucmrhe7ikrhg5gkqlaona1csdpvqvmn",
               "renderer": null,
@@ -1080,7 +1103,7 @@
                 "leftSources": [
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/MeasuredChassisSpeeds/vx",
+                    "logKey": "/Drivetrain/MeasuredChassisVelocities/vx",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1090,21 +1113,11 @@
                   },
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/MeasuredChassisSpeeds/vy",
+                    "logKey": "/Drivetrain/MeasuredChassisVelocities/vy",
                     "logType": "Number",
                     "visible": true,
                     "options": {
                       "color": "#e48b32",
-                      "size": "normal"
-                    }
-                  },
-                  {
-                    "type": "stepped",
-                    "logKey": "/RealOutputs/Drivetrain/Speed",
-                    "logType": "Number",
-                    "visible": true,
-                    "options": {
-                      "color": "#2b66a2",
                       "size": "normal"
                     }
                   }
@@ -1143,33 +1156,10 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "gxm3ize77m8rljrtzdl1olgd244xs9fq",
-              "renderer": null,
-              "controlsHeight": 200
-            },
-            {
-              "type": 6,
-              "title": "max speed",
-              "controller": {
-                "sources": [
-                  {
-                    "type": "independent",
-                    "logKey": "/RealOutputs/Drivetrain/Speed",
-                    "logType": "Number",
-                    "visible": true,
-                    "options": {
-                      "color": "#2b66a2"
-                    }
-                  }
-                ],
-                "timeRange": "visible",
-                "rangeMin": 0,
-                "rangeMax": 10,
-                "stepSize": 1
-              },
-              "controllerUUID": "3cw4kj2q6leyb5t4cmapjckrf7ocatzq",
               "renderer": null,
               "controlsHeight": 200
             },
@@ -1182,15 +1172,6 @@
                 "discreteSources": [
                   {
                     "type": "stripes",
-                    "logKey": "/NetworkInputs/SmartDashboard/Auto Routine",
-                    "logType": "String",
-                    "visible": true,
-                    "options": {
-                      "color": "#2b66a2"
-                    }
-                  },
-                  {
-                    "type": "stripes",
                     "logKey": "/DriverStation/Enabled",
                     "logType": "Boolean",
                     "visible": true,
@@ -1200,20 +1181,11 @@
                   },
                   {
                     "type": "stripes",
-                    "logKey": "/DriverStation/Autonomous",
-                    "logType": "Boolean",
+                    "logKey": "/DriverStation/RobotMode",
+                    "logType": "String",
                     "visible": true,
                     "options": {
                       "color": "#af2437"
-                    }
-                  },
-                  {
-                    "type": "stripes",
-                    "logKey": "/RealOutputs/Drivetrain/AutoDistanceDiff",
-                    "logType": "Number",
-                    "visible": true,
-                    "options": {
-                      "color": "#80588e"
                     }
                   }
                 ],
@@ -1228,7 +1200,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "7dhfudv7gi1xbgepjcy1gstdoe66u3br",
               "renderer": null,
@@ -1241,7 +1214,7 @@
                 "leftSources": [
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/MeasuredChassisSpeeds/vx",
+                    "logKey": "/Drivetrain/MeasuredChassisVelocities/vx",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1251,7 +1224,7 @@
                   },
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/MeasuredChassisSpeeds/vy",
+                    "logKey": "/Drivetrain/MeasuredChassisVelocities/vy",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1261,7 +1234,7 @@
                   },
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/ReferenceChassisSpeeds/vx",
+                    "logKey": "/Drivetrain/ReferenceChassisVelocities/vx",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1271,7 +1244,7 @@
                   },
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/ReferenceChassisSpeeds/vy",
+                    "logKey": "/Drivetrain/ReferenceChassisVelocities/vy",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1283,7 +1256,7 @@
                 "rightSources": [
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/MeasuredChassisSpeeds/omega",
+                    "logKey": "/Drivetrain/MeasuredChassisVelocities/omega",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1293,7 +1266,7 @@
                   },
                   {
                     "type": "stepped",
-                    "logKey": "/Drivetrain/ReferenceChassisSpeeds/omega",
+                    "logKey": "/Drivetrain/ReferenceChassisVelocities/omega",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1305,15 +1278,6 @@
                 "discreteSources": [
                   {
                     "type": "stripes",
-                    "logKey": "/NetworkInputs/SmartDashboard/Auto Routine",
-                    "logType": "String",
-                    "visible": true,
-                    "options": {
-                      "color": "#858584"
-                    }
-                  },
-                  {
-                    "type": "stripes",
                     "logKey": "/DriverStation/Enabled",
                     "logType": "Boolean",
                     "visible": true,
@@ -1323,8 +1287,8 @@
                   },
                   {
                     "type": "stripes",
-                    "logKey": "/DriverStation/Autonomous",
-                    "logType": "Boolean",
+                    "logKey": "/DriverStation/RobotMode",
+                    "logType": "String",
                     "visible": true,
                     "options": {
                       "color": "#d993aa"
@@ -1342,7 +1306,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "pvs44z0a054k0xyoquvrqcqf0j6gf5zp",
               "renderer": null,
@@ -1461,7 +1426,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "5pp69yf4zungz344dh7yuz4fyh6anw4f",
               "renderer": null,
@@ -1517,7 +1483,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "c7vaedsgzu6zoc5aisy2vnvtv8sit51j",
               "renderer": null,
@@ -1572,11 +1539,41 @@
                 "leftSources": [
                   {
                     "type": "stepped",
-                    "logKey": "/RealOutputs/Vision/0/UpdatePoseCount",
+                    "logKey": "/RealOutputs/Vision/FL/UpdatePoseCount",
                     "logType": "Number",
                     "visible": true,
                     "options": {
                       "color": "#2b66a2",
+                      "size": "normal"
+                    }
+                  },
+                  {
+                    "type": "stepped",
+                    "logKey": "/RealOutputs/Vision/FR/UpdatePoseCount",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#e5b31b",
+                      "size": "normal"
+                    }
+                  },
+                  {
+                    "type": "stepped",
+                    "logKey": "/RealOutputs/Vision/BL/UpdatePoseCount",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#af2437",
+                      "size": "normal"
+                    }
+                  },
+                  {
+                    "type": "stepped",
+                    "logKey": "/RealOutputs/Vision/BR/UpdatePoseCount",
+                    "logType": "Number",
+                    "visible": true,
+                    "options": {
+                      "color": "#80588e",
                       "size": "normal"
                     }
                   }
@@ -1615,7 +1612,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "81960uei2ep16r704cjzayj12uy057vn",
               "renderer": null,
@@ -1623,13 +1621,13 @@
             },
             {
               "type": 9,
-              "title": "Swerve",
+              "title": "",
               "controller": {
                 "sources": [
                   {
-                    "type": "states",
-                    "logKey": "/Drivetrain/SwerveMeasuredStates",
-                    "logType": "SwerveModuleState[]",
+                    "type": "moduleVelocities",
+                    "logKey": "/Drivetrain/SwerveMeasuredVelocities",
+                    "logType": "SwerveModuleVelocity[]",
                     "visible": true,
                     "options": {
                       "color": "#ff0000",
@@ -1637,9 +1635,9 @@
                     }
                   },
                   {
-                    "type": "states",
-                    "logKey": "/Drivetrain/SwerveReferenceStates",
-                    "logType": "SwerveModuleState[]",
+                    "type": "moduleVelocities",
+                    "logKey": "/Drivetrain/SwerveReferenceVelocities",
+                    "logType": "SwerveModuleVelocity[]",
                     "visible": true,
                     "options": {
                       "color": "#0000ff",
@@ -1647,18 +1645,18 @@
                     }
                   },
                   {
-                    "type": "chassisSpeeds",
-                    "logKey": "/Drivetrain/MeasuredChassisSpeeds",
-                    "logType": "ChassisSpeeds",
+                    "type": "robotVelocities",
+                    "logKey": "/Drivetrain/MeasuredChassisVelocities",
+                    "logType": "ChassisVelocities",
                     "visible": true,
                     "options": {
                       "color": "#ff0000"
                     }
                   },
                   {
-                    "type": "chassisSpeeds",
-                    "logKey": "/Drivetrain/ReferenceChassisSpeeds",
-                    "logType": "ChassisSpeeds",
+                    "type": "robotVelocities",
+                    "logKey": "/Drivetrain/ReferenceChassisVelocities",
+                    "logType": "ChassisVelocities",
                     "visible": true,
                     "options": {
                       "color": "#0000ff"
@@ -1666,7 +1664,7 @@
                   },
                   {
                     "type": "rotationLegacy",
-                    "logKey": "/Drivetrain/RawHeading",
+                    "logKey": "/Drivetrain/RawHeadingDeg",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1690,14 +1688,14 @@
                 "sources": [
                   {
                     "type": "reference",
-                    "logKey": "/Drivetrain/ReferenceChassisSpeeds/vy",
+                    "logKey": "/Drivetrain/ReferenceChassisVelocities/vy",
                     "logType": "Number",
                     "visible": true,
                     "options": {}
                   },
                   {
                     "type": "relativeError",
-                    "logKey": "/Drivetrain/MeasuredChassisSpeeds/vy",
+                    "logKey": "/Drivetrain/MeasuredChassisVelocities/vy",
                     "logType": "Number",
                     "visible": true,
                     "options": {
@@ -1740,7 +1738,8 @@
                   "preset": null
                 },
                 "leftFilter": 0,
-                "rightFilter": 0
+                "rightFilter": 0,
+                "showRobotMode": false
               },
               "controllerUUID": "onu5vhneaxl9rda84ca1z59s0ut9e33c",
               "renderer": null,
@@ -1748,7 +1747,7 @@
             },
             {
               "type": 12,
-              "title": "Metadata",
+              "title": "",
               "controller": null,
               "controllerUUID": "ezxwlhyvw3fcyetlphvzdzqoh9ua1n0n",
               "renderer": null,
@@ -1756,7 +1755,7 @@
             },
             {
               "type": 5,
-              "title": "Console",
+              "title": "",
               "controller": "/RealOutputs/Console",
               "controllerUUID": "fv0a91w7hjdekc3xszjzgckhhlyuy1ib",
               "renderer": {
@@ -1770,5 +1769,5 @@
     }
   ],
   "satellites": [],
-  "version": "27.0.0-alpha-4"
+  "version": "27.0.0-beta-2"
 }
