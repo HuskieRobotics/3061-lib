@@ -128,13 +128,16 @@ public class SwerveDrivetrainCommandFactory {
 
   public static Command getDefaultTeleopSwerveCommand(
       OperatorInterface oi, SwerveDrivetrain drivetrain) {
-    return new TeleopSwerve(
+    // named with setName rather than withName, which would wrap it in another command
+    TeleopSwerve teleopSwerve =
+        new TeleopSwerve(
             drivetrain,
             oi::getTranslateX,
             oi::getTranslateY,
             oi::getRotate,
-            getTeleopSwerveAngleSupplier(drivetrain))
-        .withName("default teleop swerve");
+            getTeleopSwerveAngleSupplier(drivetrain));
+    teleopSwerve.setName("default teleop swerve");
+    return teleopSwerve;
   }
 
   private static Supplier<Optional<Rotation2d>> getTeleopSwerveAngleSupplier(

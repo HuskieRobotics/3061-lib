@@ -51,7 +51,9 @@ class GyroIOPigeon2Test {
 
     // read the configuration back from the simulated device
     Pigeon2Configuration readBack = new Pigeon2Configuration();
-    new Pigeon2(21, BUS).getConfigurator().refresh(readBack);
+    try (Pigeon2 readBackPigeon = new Pigeon2(21, BUS)) {
+      readBackPigeon.getConfigurator().refresh(readBack);
+    }
     assertEquals(-90.0, readBack.MountPose.MountPoseRoll, 0.001);
     assertEquals(90.0, readBack.MountPose.MountPoseYaw, 0.001);
   }

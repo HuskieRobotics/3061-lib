@@ -8,7 +8,6 @@ import first.robot.Constants;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.util.Alert;
 
 /**
@@ -150,13 +149,13 @@ public class BFG extends SubsystemBase {
       Logger.processInputs(SUBSYSTEM_NAME + "/Battery", batteryInputs);
     }
 
-    if (RobotState.isFMSAttached() && RobotBase.isTeleopEnabled()) {
+    if (RobotState.isFMSAttached() && RobotState.isTeleopEnabled()) {
       hasTeleopStarted = true;
     }
 
     if (!hasReadMatchInputs
         && hasTeleopStarted
-        && RobotBase.isDisabled()
+        && RobotState.isDisabled()
         && RobotState.isFMSAttached()
         && inputs.connected) {
       hasReadMatchInputs = true;

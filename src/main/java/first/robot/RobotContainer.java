@@ -50,7 +50,7 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
-import org.wpilib.framework.RobotBase;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.tunable.TunableDouble;
 import org.wpilib.tunable.Tunables;
@@ -379,14 +379,14 @@ public class RobotContainer {
 
     // Endgame alerts
     new Trigger(() ->
-        RobotBase.isTeleopEnabled()
+        RobotState.isTeleopEnabled()
             && MatchState.getMatchTime() > 0.0
             && MatchState.getMatchTime() <= Math.round(endgameAlert1.get()))
         .onTrue(
             Commands.run(() -> LEDs.getInstance().requestState(LEDs.States.ENDGAME_ALERT))
                 .withTimeout(1));
     new Trigger(() ->
-        RobotBase.isTeleopEnabled()
+        RobotState.isTeleopEnabled()
             && MatchState.getMatchTime() > 0.0
             && MatchState.getMatchTime() <= Math.round(endgameAlert2.get()))
         .onTrue(

@@ -8,14 +8,20 @@ import first.lib.util.FieldConstants;
 import first.lib.util.FieldFlipping;
 import first.lib.util.OpModeCommands;
 import first.lib.util.RobotOdometry;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
+import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.system.Filesystem;
 import org.wpilib.system.Timer;
 import org.wpilib.util.Alert;
 
@@ -44,8 +50,11 @@ public class AutonomousCommandsFactory {
 
   private final Command doNothing = Commands.none().withName(DO_NOTHING_AUTO_STR);
 
+  // Raised when a path or auto file can't be loaded (refer to loadPath and loadPathPlannerAuto),
+  // listing every such file; the robot code still starts, and the opmode does nothing.
   private final Alert pathFileMissingAlert =
-      new Alert("autoPathFileMissing", "Could not find the specified path file.", Alert.Level.HIGH);
+      new Alert("autoPathFileMissing", "Could not load the specified path file.", Alert.Level.HIGH);
+  private final List<String> missingPathFiles = new ArrayList<>();
 
   // Used by game-specific autos (none are in 3061-lib), which restart matchTimer when they start;
   // until then, it reads 0 and fallenBehindPath never reports the robot as fallen behind.
@@ -197,7 +206,7 @@ public class AutonomousCommandsFactory {
      */
 
     OpModeCommands.add(
-        RobotMode.AUTONOMOUS, "Differential Example", new PathPlannerAuto("Differential Auto"));
+        RobotMode.AUTONOMOUS, "Differential Example", loadPathPlannerAuto("Differential Auto"));
   }
 
   private Command getDriveVelocityTuningCommand(SwerveDrivetrain drivetrain) {
@@ -263,9 +272,61 @@ public class AutonomousCommandsFactory {
         Commands.run(() -> drivetrain.drive(0.0, 0.0, 0.0, true, false), drivetrain));
   }
 
+  /**
+   * Loads the specified BLine path. A path that can't be loaded (e.g., its file is missing or isn't
+   * valid) is reported by pathFileMissingAlert and on the Driver Station console instead of
+   * throwing: these paths are loaded while the robot code starts, so throwing would keep the robot
+   * code from starting at all.
+   *
+   * @param pathName the name of the path's file in the deploy directory's autos/paths folder,
+   *     without ".json"
+   * @return the path, or an empty optional if it can't be loaded
+   */
+  private Optional<Path> loadPath(String pathName) {
+    try {
+      return Optional.of(new Path(pathName));
+    } catch (RuntimeException e) {
+      // BLine's message starts with the file's name
+      reportMissingPathFile(pathName + ".json", e.getMessage());
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * Loads the specified PathPlanner auto. PathPlanner doesn't throw if the auto's file is missing:
+   * it reports the error on the Driver Station console and does nothing. The file is checked first
+   * so that a missing auto is also reported by pathFileMissingAlert.
+   *
+   * @param autoName the name of the auto's file in the deploy directory's pathplanner/autos folder,
+   *     without ".auto"
+   * @return the auto, or a command that does nothing if its file is missing
+   */
+  private Command loadPathPlannerAuto(String autoName) {
+    File autoFile =
+        new File(Filesystem.getDeployDirectory(), "pathplanner/autos/" + autoName + ".auto");
+    if (!autoFile.exists()) {
+      reportMissingPathFile(autoName + ".auto", autoFile + " not found");
+      return Commands.none().withName(autoName);
+    }
+    return new PathPlannerAuto(autoName);
+  }
+
+  private void reportMissingPathFile(String fileName, String error) {
+    missingPathFiles.add(fileName);
+    pathFileMissingAlert.setText(
+        "Could not load the path file(s), so their opmodes do nothing: "
+            + String.join(", ", missingPathFiles));
+    pathFileMissingAlert.set(true);
+    DriverStationErrors.reportError("Could not load the path file " + error, false);
+  }
+
   private Command createTuningAutoPath(
       String autoName, SwerveDrivetrain drivetrain, boolean resetPose) {
-    Path path = new Path(autoName);
+    Optional<Path> loadedPath = loadPath(autoName);
+    if (loadedPath.isEmpty()) {
+      return Commands.none().withName(autoName);
+    }
+    Path path = loadedPath.get();
     Command resetPathCommand =
         resetPose
             ? Commands.runOnce(() -> drivetrain.resetPose(path.getStartPose()))

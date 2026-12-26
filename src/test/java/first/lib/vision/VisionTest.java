@@ -6,14 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import first.lib.RobotConfig.CameraConfig;
 import first.lib.util.FieldConstants;
 import first.lib.util.RobotOdometry;
-import first.lib.vision.VisionIO.AprilTagVisionIOInputs;
-import first.lib.vision.VisionIO.ObjDetectVisionIOInputs;
 import first.lib.vision.VisionIO.PoseObservation;
 import first.lib.vision.VisionIO.PoseObservationType;
-import first.lib.vision.VisionIO.VisionIOInputs;
 import first.robot.configs.DefaultRobotConfig;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
@@ -255,7 +250,7 @@ class VisionTest {
   }
 
   @Test
-  void observationsFromCamerasThatArentConsideredAreIgnored() {
+  void observationsFromCamerasThatAreNotConsideredAreIgnored() {
     vision.specifyCamerasToConsider(List.of(BACK));
 
     assertRejected(multiTag(FRONT, ROBOT_POSE, 1.0, 2, 3.0));
@@ -514,7 +509,7 @@ class VisionTest {
     DriverStationSim.setEnabled(enabled);
     DriverStationSim.notifyNewData();
     DriverStationBackend.refreshData();
-    assertEquals(enabled, RobotBase.isEnabled());
+    assertEquals(enabled, RobotState.isEnabled());
   }
 
   private static void assertPosesEqual(Pose2d expected, Pose2d actual) {

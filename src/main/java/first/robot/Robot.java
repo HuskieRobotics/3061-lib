@@ -28,7 +28,6 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.driverstation.RobotState;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
@@ -277,7 +276,7 @@ public class Robot extends LoggedRobot {
     logReceiverQueueAlert.set(Logger.getReceiverQueueFault());
 
     // Update low battery alert
-    if (RobotBase.isEnabled()) {
+    if (RobotState.isEnabled()) {
       disabledTimer.reset();
     }
     double batteryVoltage = RobotController.getBatteryVoltage();
@@ -292,7 +291,7 @@ public class Robot extends LoggedRobot {
 
     // Print auto duration
     if (autonomousCommand != null && !autonomousCommand.isScheduled() && !autoMessagePrinted) {
-      if (RobotBase.isAutonomousEnabled()) {
+      if (RobotState.isAutonomousEnabled()) {
         System.out.println(
             String.format("*** Auto finished in %.2f secs ***", Timer.getTimestamp() - autoStart));
       } else {

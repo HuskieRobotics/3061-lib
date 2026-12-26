@@ -24,7 +24,6 @@ import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.fields.Field;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.math.filter.Debouncer;
 import org.wpilib.math.filter.Debouncer.DebounceType;
 import org.wpilib.math.geometry.Pose2d;
@@ -366,7 +365,7 @@ public class Vision extends SubsystemBase {
               acceptPoseForPoseReset
                   && (arePoseRotationsReasonable(estimatedRobotPose3d)
                       || observation.type() == PoseObservationType.MULTI_TAG
-                      || RobotBase.isDisabled());
+                      || RobotState.isDisabled());
 
           if (acceptPoseForPoseReset) {
             stdDev = getStandardDeviations(cameraIndex, observation);
@@ -666,7 +665,7 @@ public class Vision extends SubsystemBase {
     // only trust the rotation component for multi-tag observations or, while the robot is
     // disabled, for single-tag observations; otherwise, set the standard deviation to infinity
     double thetaStdDev =
-        (observation.type() == PoseObservationType.MULTI_TAG || RobotBase.isDisabled())
+        (observation.type() == PoseObservationType.MULTI_TAG || RobotState.isDisabled())
             ? thetaStdDevCoefficient.get() * distanceAndTagCount * fit
             : Double.POSITIVE_INFINITY;
 

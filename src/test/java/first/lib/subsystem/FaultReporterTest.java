@@ -12,7 +12,6 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
-import org.wpilib.framework.RobotBase;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.simulation.DriverStationSim;
 
@@ -67,6 +66,6 @@ class FaultReporterTest {
     DriverStationSim.setEnabled(enabled);
     DriverStationSim.notifyNewData();
     DriverStationBackend.refreshData();
-    assertEquals(enabled, RobotBase.isEnabled());
+    assertEquals(enabled, RobotState.isEnabled());
   }
 }
