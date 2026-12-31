@@ -4,6 +4,7 @@ import first.lib.RobotConfig;
 import first.lib.swerve_drivetrain.swerve.SwerveConstants;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.util.UnitConversions;
 
@@ -24,6 +25,21 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
   private static final int MONO_EXPOSURE = 2200;
   private static final double MONO_GAIN = 17.5;
   private static final double MONO_DENOISE = 1.0;
+
+  // The practice bot's size and speed limits. The test platform has no drivetrain, but the robot
+  // code derives the drivetrain's and the drive-to-pose command's limits from these, and a motion
+  // profile's limits must be positive.
+  private static final double TRACKWIDTH_METERS = 0.57785; // 22.75 in
+  private static final double WHEELBASE_METERS = 0.57785; // 22.75 in
+  private static final double WHEEL_RADIUS_METERS = 0.0515507563;
+  private static final Translation2d FRONT_RIGHT_CORNER_POSITION = new Translation2d(0.36, -0.36);
+  private static final double ROBOT_WIDTH_WITH_BUMPERS_METERS = 0.88026; // 34.656 in
+  private static final double ROBOT_LENGTH_WITH_BUMPERS_METERS = 0.88026; // 34.656 in
+  private static final double MAX_VELOCITY_MPS = 5.117;
+  private static final double DRIVE_TO_POSE_MAX_VELOCITY_MPS = 2.0;
+  private static final double DRIVE_TO_POSE_MAX_ACCELERATION_MPSPS = 4.0;
+  private static final double DRIVE_TO_POSE_DRIVE_TOLERANCE_METERS = 0.06;
+  private static final double DRIVE_TO_POSE_THETA_TOLERANCE_RADIANS = 0.02;
 
   // the practice bot's transforms, for its diagonal camera mounts
 
@@ -108,12 +124,47 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
 
   @Override
   public double getRobotMaxVelocityMPS() {
-    return 0.0;
+    return MAX_VELOCITY_MPS;
+  }
+
+  @Override
+  public Translation2d getFrontRightCornerPosition() {
+    return FRONT_RIGHT_CORNER_POSITION;
+  }
+
+  @Override
+  public double getRobotWidthWithBumpersMeters() {
+    return ROBOT_WIDTH_WITH_BUMPERS_METERS;
+  }
+
+  @Override
+  public double getRobotLengthWithBumpersMeters() {
+    return ROBOT_LENGTH_WITH_BUMPERS_METERS;
+  }
+
+  @Override
+  public double getDriveToPoseDriveMaxVelocityMPS() {
+    return DRIVE_TO_POSE_MAX_VELOCITY_MPS;
+  }
+
+  @Override
+  public double getDriveToPoseDriveMaxAccelerationMPSPS() {
+    return DRIVE_TO_POSE_MAX_ACCELERATION_MPSPS;
+  }
+
+  @Override
+  public double getDriveToPoseDriveToleranceMeters() {
+    return DRIVE_TO_POSE_DRIVE_TOLERANCE_METERS;
+  }
+
+  @Override
+  public double getDriveToPoseThetaToleranceRad() {
+    return DRIVE_TO_POSE_THETA_TOLERANCE_RADIANS;
   }
 
   @Override
   public SwerveConstants getSwerveConstants() {
-    return SwerveConstants.MK4I_L3_PLUS_CONSTANTS;
+    return SwerveConstants.MK5N_R2_CONSTANTS;
   }
 
   @Override
@@ -143,16 +194,16 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
 
   @Override
   public double getTrackwidthMeters() {
-    return 0.0;
+    return TRACKWIDTH_METERS;
   }
 
   @Override
   public double getWheelbaseMeters() {
-    return 0.0;
+    return WHEELBASE_METERS;
   }
 
   @Override
   public double getWheelRadiusMeters() {
-    return 0.0;
+    return WHEEL_RADIUS_METERS;
   }
 }

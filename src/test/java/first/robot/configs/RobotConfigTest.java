@@ -130,6 +130,32 @@ class RobotConfigTest {
 
   @ParameterizedTest
   @MethodSource("configs")
+  void theSpeedLimitsArePositive(RobotConfig config) {
+    // every robot builds the drive-to-pose command's motion profiles from these, and a motion
+    // profile's limits must be positive; the drivetrain limits its acceleration with them too. The
+    // defaults are derived from the max velocity, trackwidth and wheelbase, so a config that leaves
+    // those at zero gets limits of zero, or NaN.
+    assertPositive(config.getRobotMaxVelocityMPS(), "max velocity (m/s)");
+    assertPositive(
+        config.getRobotMaxAccelerationWhenLimitedMPSPS(), "max acceleration when limited (m/s^2)");
+    assertPositive(config.getRobotMaxAngularVelocityRPS(), "max angular velocity (rad/s)");
+    assertPositive(
+        config.getRobotMaxAngularAccelerationWhenLimitedRPSPS(),
+        "max angular acceleration when limited (rad/s^2)");
+    assertPositive(
+        config.getDriveToPoseDriveMaxVelocityMPS(), "drive-to-pose max drive velocity (m/s)");
+    assertPositive(
+        config.getDriveToPoseDriveMaxAccelerationMPSPS(),
+        "drive-to-pose max drive acceleration (m/s^2)");
+    assertPositive(
+        config.getDriveToPoseTurnMaxVelocityRPS(), "drive-to-pose max turn velocity (rad/s)");
+    assertPositive(
+        config.getDriveToPoseTurnMaxAccelerationRPSPS(),
+        "drive-to-pose max turn acceleration (rad/s^2)");
+  }
+
+  @ParameterizedTest
+  @MethodSource("configs")
   void eachCameraHasItsOwnLocationAndId(RobotConfig config) {
     // the location names the camera's logged values, and the ID selects the camera on the
     // coprocessor
@@ -169,6 +195,10 @@ class RobotConfigTest {
     for (int id : ids) {
       assertTrue(seen.add(id), "two " + device + "s have the CAN ID " + id);
     }
+  }
+
+  private static void assertPositive(double actual, String what) {
+    assertTrue(actual > 0.0 && Double.isFinite(actual), what + " is " + actual);
   }
 
   private static void assertBetween(double min, double max, double actual, String what) {
