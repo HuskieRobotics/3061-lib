@@ -98,8 +98,10 @@ public class NewPracticeRobotConfig extends RobotConfig {
   private static final double DRIVE_FACING_ANGLE_KD = 0.1;
   private static final double DRIVE_FACING_ANGLE_KI = 0.0;
 
-  private static final String BR_CAMERA_NAME = "40708542";
-  private static final String BL_CAMERA_NAME = "40708569";
+  private static final String FL_CAMERA_SERIAL_NUMBER = "40708542";
+  private static final String FR_CAMERA_SERIAL_NUMBER = "40777404";
+  private static final String BL_CAMERA_SERIAL_NUMBER = "40708556";
+  // BR has no camera yet
 
   private static final int MONO_EXPOSURE = 2200;
   private static final double MONO_GAIN = 17.5;
@@ -108,57 +110,93 @@ public class NewPracticeRobotConfig extends RobotConfig {
   private static final int COLOR_EXPOSURE = 4500;
   private static final double COLOR_GAIN = 5.0;
 
-  // Back right camera
-  // x, y, z, pitch, yaw
-  // -11.4425	-8.0165	6.436	60	-127.761
+  // All four corners have the diagonal camera mounts. These transforms are the ones the practice
+  // bot last used with those mounts (frc-software-2026, February 2026), before its back cameras
+  // were moved to side-facing mounts for a while.
+  // FIXME: they haven't been checked since; measure them on the robot
+
+  // Front left camera
+  private static final Transform3d ROBOT_TO_FL_CAMERA =
+      new Transform3d(
+          new Translation3d(
+              UnitConversions.inchesToMeters(8.0165),
+              UnitConversions.inchesToMeters(11.4425),
+              UnitConversions.inchesToMeters(7.436)),
+          new Rotation3d(
+              0, UnitConversions.degreesToRadians(-30), UnitConversions.degreesToRadians(52.239)));
+
+  // Front right camera
+  private static final Transform3d ROBOT_TO_FR_CAMERA =
+      new Transform3d(
+          new Translation3d(
+              UnitConversions.inchesToMeters(8.0165),
+              UnitConversions.inchesToMeters(-11.4425),
+              UnitConversions.inchesToMeters(7.436)),
+          new Rotation3d(
+              0, UnitConversions.degreesToRadians(-30), UnitConversions.degreesToRadians(-52.239)));
+
+  // Back right camera (no camera is installed there yet)
   private static final Transform3d ROBOT_TO_BR_CAMERA =
       new Transform3d(
           new Translation3d(
-              UnitConversions.inchesToMeters(-10.969),
-              UnitConversions.inchesToMeters(-10.729),
-              UnitConversions.inchesToMeters(7.434)),
+              UnitConversions.inchesToMeters(-8.0165),
+              UnitConversions.inchesToMeters(-11.4425),
+              UnitConversions.inchesToMeters(7.436)),
           new Rotation3d(
-              0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(-90.0)));
+              0,
+              UnitConversions.degreesToRadians(-30),
+              UnitConversions.degreesToRadians(-127.761)));
 
   // Back left camera
-  // x, y, z, pitch, yaw
-  // -11.4425	8.0165	6.436	60	142.239
+  // FIXME: this yaw doesn't mirror BR's -127.761 degrees, as the other corners mirror each other
+  // (that would be 127.761 degrees); check which is right
   private static final Transform3d ROBOT_TO_BL_CAMERA =
       new Transform3d(
           new Translation3d(
-              UnitConversions.inchesToMeters(-10.969),
-              UnitConversions.inchesToMeters(10.729),
-              UnitConversions.inchesToMeters(7.434)),
+              UnitConversions.inchesToMeters(-8.0165),
+              UnitConversions.inchesToMeters(11.4425),
+              UnitConversions.inchesToMeters(7.436)),
           new Rotation3d(
-              0, UnitConversions.degreesToRadians(-25), UnitConversions.degreesToRadians(90.0)));
+              0, UnitConversions.degreesToRadians(-30), UnitConversions.degreesToRadians(142.239)));
 
   @Override
   public CameraConfig[] getCameraConfigs() {
-    return new CameraConfig[] {};
-    // return new CameraConfig[] {
-    //   CameraConfig.builder()[]\
-    //       .robotToCameraTransform(ROBOT_TO_BR_CAMERA)
-    //       .id(BR_CAMERA_NAME)
-    //       .location("BR")
-    //       .width(1920)
-    //       .height(1200)
-    //       .exposure(MONO_EXPOSURE)
-    //       .gain(MONO_GAIN)
-    //       .denoise(MONO_DENOISE)
-    //       .stdDevFactor(1.0)
-    //       .build(),
-    //   CameraConfig.builder()
-    //       .robotToCameraTransform(ROBOT_TO_BL_CAMERA)
-    //       .id(BL_CAMERA_NAME)
-    //       .location("BL")
-    //       .width(1920)
-    //       .height(1200)
-    //       .exposure(MONO_EXPOSURE)
-    //       .gain(MONO_GAIN)
-    //       .denoise(MONO_DENOISE)
-    //       .stdDevFactor(1.0)
-    //       .build(),
-    // };
+    // when BR gets a camera, add it here with ROBOT_TO_BR_CAMERA and the location "BR"
+    return new CameraConfig[] {
+      CameraConfig.builder()
+          .robotToCameraTransform(ROBOT_TO_FL_CAMERA)
+          .id(FL_CAMERA_SERIAL_NUMBER)
+          .location("FL")
+          .width(1920)
+          .height(1200)
+          .exposure(MONO_EXPOSURE)
+          .gain(MONO_GAIN)
+          .denoise(MONO_DENOISE)
+          .stdDevFactor(1.0)
+          .build(),
+      CameraConfig.builder()
+          .robotToCameraTransform(ROBOT_TO_FR_CAMERA)
+          .id(FR_CAMERA_SERIAL_NUMBER)
+          .location("FR")
+          .width(1920)
+          .height(1200)
+          .exposure(MONO_EXPOSURE)
+          .gain(MONO_GAIN)
+          .denoise(MONO_DENOISE)
+          .stdDevFactor(1.0)
+          .build(),
+      CameraConfig.builder()
+          .robotToCameraTransform(ROBOT_TO_BL_CAMERA)
+          .id(BL_CAMERA_SERIAL_NUMBER)
+          .location("BL")
+          .width(1920)
+          .height(1200)
+          .exposure(MONO_EXPOSURE)
+          .gain(MONO_GAIN)
+          .denoise(MONO_DENOISE)
+          .stdDevFactor(1.0)
+          .build(),
+    };
   }
 
   @Override
