@@ -47,9 +47,9 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
   private static final Transform3d ROBOT_TO_FL_CAMERA =
       new Transform3d(
           new Translation3d(
-              UnitConversions.inchesToMeters(8.0165),
-              UnitConversions.inchesToMeters(11.4425),
-              UnitConversions.inchesToMeters(7.436)),
+              UnitConversions.inchesToMeters(10.660),
+              UnitConversions.inchesToMeters(10.726),
+              UnitConversions.inchesToMeters(7.382)),
           new Rotation3d(
               0, UnitConversions.degreesToRadians(-30), UnitConversions.degreesToRadians(52.239)));
 
@@ -57,9 +57,9 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
   private static final Transform3d ROBOT_TO_FR_CAMERA =
       new Transform3d(
           new Translation3d(
-              UnitConversions.inchesToMeters(8.0165),
-              UnitConversions.inchesToMeters(-11.4425),
-              UnitConversions.inchesToMeters(7.436)),
+              UnitConversions.inchesToMeters(10.660),
+              UnitConversions.inchesToMeters(-10.726),
+              UnitConversions.inchesToMeters(7.382)),
           new Rotation3d(
               0, UnitConversions.degreesToRadians(-30), UnitConversions.degreesToRadians(-52.239)));
 
@@ -67,9 +67,9 @@ public class NorthstarTestPlatformConfig extends RobotConfig {
   private static final Transform3d ROBOT_TO_BL_CAMERA =
       new Transform3d(
           new Translation3d(
-              UnitConversions.inchesToMeters(-8.0165),
-              UnitConversions.inchesToMeters(11.4425),
-              UnitConversions.inchesToMeters(7.436)),
+              UnitConversions.inchesToMeters(-10.660),
+              UnitConversions.inchesToMeters(10.726),
+              UnitConversions.inchesToMeters(7.382)),
           new Rotation3d(
               0, UnitConversions.degreesToRadians(-30), UnitConversions.degreesToRadians(142.239)));
 
